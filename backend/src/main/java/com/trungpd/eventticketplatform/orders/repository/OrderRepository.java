@@ -65,16 +65,18 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     int expirePendingOrder(@Param("orderId") Long orderId);
 
     @Query("""
-            SELECT COALESCE(SUM(o.totalTicketAmount), 0),
+            SELECT new com.trungpd.eventticketplatform.finance.payout.dto.PayoutRevenueProjection(
+                   COALESCE(SUM(o.totalTicketAmount), 0),
                    COALESCE(SUM(o.discountAmount), 0),
                    COALESCE(SUM(o.platformFee), 0),
                    COALESCE(SUM(o.commissionFee), 0),
                    COUNT(o.id)
+            )
             FROM Order o
             WHERE o.eventId = :eventId
               AND o.status = :status
             """)
-    Object[] sumRevenueByEventIdAndStatus(
+    Optional<com.trungpd.eventticketplatform.finance.payout.dto.PayoutRevenueProjection> sumRevenueByEventIdAndStatus(
             @Param("eventId") Long eventId,
             @Param("status") OrderStatus status);
 
