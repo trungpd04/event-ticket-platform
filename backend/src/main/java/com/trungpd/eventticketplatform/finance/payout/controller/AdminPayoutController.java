@@ -4,8 +4,7 @@ import com.trungpd.eventticketplatform.common.response.ApiResponse;
 import com.trungpd.eventticketplatform.common.response.PagedResponse;
 import com.trungpd.eventticketplatform.finance.payout.PayoutStatus;
 import com.trungpd.eventticketplatform.finance.payout.dto.request.ApprovePayoutRequest;
-import com.trungpd.eventticketplatform.finance.payout.dto.request.MarkPaidRequest;
-import com.trungpd.eventticketplatform.finance.payout.dto.request.RejectPayoutRequest;
+import com.trungpd.eventticketplatform.finance.payout.dto.request.*;
 import com.trungpd.eventticketplatform.finance.payout.dto.response.PayoutResponse;
 import com.trungpd.eventticketplatform.finance.payout.service.IPayoutService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -15,6 +14,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import java.nio.charset.StandardCharsets;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -65,13 +67,47 @@ public class AdminPayoutController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    @PostMapping("/{id}/mark-paid")
-    public ResponseEntity<ApiResponse<PayoutResponse>> markPaid(
+    @PostMapping("/{id}/process")
+    public ResponseEntity<ApiResponse<PayoutResponse>> process(
             @AuthenticationPrincipal Long adminId,
             @PathVariable Long id,
-            @Valid @RequestBody MarkPaidRequest request) {
-        PayoutResponse response = payoutService.markPaid(adminId, id, request);
+            @Valid @RequestBody ProcessPayoutRequest request) {
+        PayoutResponse response = payoutService.process(adminId, id, request);
         return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/{id}/confirm-paid")
+    public ResponseEntity<ApiResponse<PayoutResponse>> confirmPaid(
+            @AuthenticationPrincipal Long adminId, @PathVariable Long id,
+            @Valid @RequestBody ConfirmPayoutRequest request) {
+        PayoutResponse response = payoutService.confirmPaid(adminId, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/{id}/mark-failed")
+    public ResponseEntity<ApiResponse<PayoutResponse>> markFailed(
+            @AuthenticationPrincipal Long adminId, @PathVariable Long id,
+            @Valid @RequestBody FailPayoutRequest request) {
+        PayoutResponse response = payoutService.markFailed(adminId, id, request);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/{id}/retry")
+    public ResponseEntity<ApiResponse<PayoutResponse>> retry(
+            @AuthenticationPrincipal Long adminId, @PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(payoutService.retry(adminId, id)));
+    }
+
+    @GetMapping(value = "/export", produces = "text/csv")
+    public ResponseEntity<byte[]> export(
+            @RequestParam(required = false) PayoutStatus status,
+            @RequestParam(required = false) Long organizerId,
+            @RequestParam(required = false) Long eventId) {
+        byte[] csv = payoutService.exportCsv(status, organizerId, eventId).getBytes(StandardCharsets.UTF_8);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=payouts.csv")
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .body(csv);
     }
 
     @GetMapping("/pending-count")

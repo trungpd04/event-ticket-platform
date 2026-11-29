@@ -4,8 +4,7 @@ import com.trungpd.eventticketplatform.common.response.PagedResponse;
 import com.trungpd.eventticketplatform.finance.payout.PayoutStatus;
 import com.trungpd.eventticketplatform.finance.payout.dto.request.ApprovePayoutRequest;
 import com.trungpd.eventticketplatform.finance.payout.dto.request.CreatePayoutRequest;
-import com.trungpd.eventticketplatform.finance.payout.dto.request.MarkPaidRequest;
-import com.trungpd.eventticketplatform.finance.payout.dto.request.RejectPayoutRequest;
+import com.trungpd.eventticketplatform.finance.payout.dto.request.*;
 import com.trungpd.eventticketplatform.finance.payout.dto.response.PayoutResponse;
 import com.trungpd.eventticketplatform.finance.payout.dto.response.PayoutSummaryResponse;
 
@@ -29,7 +28,15 @@ public interface IPayoutService {
 
     PayoutResponse reject(Long adminId, Long id, RejectPayoutRequest request);
 
-    PayoutResponse markPaid(Long adminId, Long id, MarkPaidRequest request);
+    PayoutResponse process(Long adminId, Long id, ProcessPayoutRequest request);
+
+    PayoutResponse confirmPaid(Long adminId, Long id, ConfirmPayoutRequest request);
+
+    PayoutResponse markFailed(Long adminId, Long id, FailPayoutRequest request);
+
+    PayoutResponse retry(Long adminId, Long id);
+
+    String exportCsv(PayoutStatus status, Long organizerId, Long eventId);
 
     long countPending();
 }
