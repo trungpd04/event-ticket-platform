@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -32,8 +33,17 @@ public class PayoutResponse {
     private Long approvedBy;
     private LocalDateTime approvedAt;
     private LocalDateTime paidAt;
+    private Long initiatedBy;
+    private LocalDateTime initiatedAt;
+    private LocalDateTime failedAt;
+    private String failureReason;
+    private Long reconciledBy;
+    private LocalDateTime reconciledAt;
+    private String sourceBankCode;
     private String transactionRef;
     private Long proofFileId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private List<PayoutAdjustmentResponse> adjustments;
+    private List<PayoutStatusHistoryResponse> statusHistory;
 }

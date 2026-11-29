@@ -83,6 +83,27 @@ public class PayoutRequest extends BaseEntity {
     @Column(name = "paid_at")
     private LocalDateTime paidAt;
 
+    @Column(name = "initiated_by")
+    private Long initiatedBy;
+
+    @Column(name = "initiated_at")
+    private LocalDateTime initiatedAt;
+
+    @Column(name = "failed_at")
+    private LocalDateTime failedAt;
+
+    @Column(name = "failure_reason", length = 500)
+    private String failureReason;
+
+    @Column(name = "reconciled_by")
+    private Long reconciledBy;
+
+    @Column(name = "reconciled_at")
+    private LocalDateTime reconciledAt;
+
+    @Column(name = "source_bank_code", length = 30)
+    private String sourceBankCode;
+
     @Column(name = "proof_file_id")
     private Long proofFileId;
 

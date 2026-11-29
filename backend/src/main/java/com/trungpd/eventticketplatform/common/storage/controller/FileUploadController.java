@@ -24,7 +24,7 @@ public class FileUploadController {
     private final com.trungpd.eventticketplatform.identity.service.IUserService userService;
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('ORGANIZER')")
+    @PreAuthorize("hasAnyRole('ORGANIZER', 'ADMIN')")
     @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<ApiResponse<FileUploadResponse>> upload(
             @AuthenticationPrincipal Long userId,

@@ -23,7 +23,47 @@ export interface PayoutSummary {
   existingPayout: Payout | null;
 }
 
-export type PayoutStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID' | 'CANCELLED';
+export type PayoutStatus = 'PENDING' | 'APPROVED' | 'PROCESSING' | 'FAILED' | 'REJECTED' | 'PAID' | 'CANCELLED';
+
+export const PAYOUT_STATUS_LABELS: Record<PayoutStatus, string> = {
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt - chờ chuyển khoản',
+  PROCESSING: 'Đang chuyển khoản - chờ đối soát',
+  FAILED: 'Chuyển khoản thất bại',
+  REJECTED: 'Đã từ chối',
+  PAID: 'Đã thanh toán',
+  CANCELLED: 'Đã huỷ'
+};
+export type PayoutAdjustmentType = 'REFUND' | 'RESERVE' | 'MANUAL_CREDIT';
+
+export const PAYOUT_ADJUSTMENT_LABELS: Record<PayoutAdjustmentType, string> = {
+  REFUND: 'Khấu trừ hoàn vé',
+  RESERVE: 'Giữ lại khoản dự phòng',
+  MANUAL_CREDIT: 'Điều chỉnh tăng thủ công'
+};
+
+export const PAYOUT_ADJUSTMENT_SIGNS: Record<PayoutAdjustmentType, 1 | -1> = {
+  REFUND: -1,
+  RESERVE: -1,
+  MANUAL_CREDIT: 1
+};
+
+export interface PayoutAdjustment {
+  id: number;
+  type: PayoutAdjustmentType;
+  amount: number;
+  reason: string;
+  createdBy: number;
+  createdAt: string;
+}
+
+export interface PayoutStatusHistory {
+  fromStatus: PayoutStatus | null;
+  toStatus: PayoutStatus;
+  actorId: number;
+  reason: string | null;
+  createdAt: string;
+}
 
 export interface Payout {
   id: number;
@@ -49,10 +89,19 @@ export interface Payout {
   approvedBy: number;
   approvedAt: string;
   paidAt: string;
+  initiatedBy: number;
+  initiatedAt: string;
+  failedAt: string;
+  failureReason: string;
+  reconciledBy: number;
+  reconciledAt: string;
+  sourceBankCode: string;
   transactionRef: string;
   proofFileId: number;
   createdAt: string;
   updatedAt: string;
+  adjustments: PayoutAdjustment[];
+  statusHistory: PayoutStatusHistory[];
 }
 
 export const getPayoutSummary = async (eventId: number): Promise<PayoutSummary> => {

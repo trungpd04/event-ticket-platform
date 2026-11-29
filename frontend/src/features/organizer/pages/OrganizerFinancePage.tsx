@@ -37,6 +37,7 @@ import {
   getMyPayoutRequests,
   getPayoutSummary,
   Payout,
+  PAYOUT_STATUS_LABELS,
   PayoutStatus,
   PayoutSummary
 } from 'features/organizer/api/payout';
@@ -54,6 +55,8 @@ interface EventWithSummary extends Event {
 const statusColor: Record<PayoutStatus, 'default' | 'primary' | 'success' | 'error' | 'warning'> = {
   PENDING: 'warning',
   APPROVED: 'primary',
+  PROCESSING: 'warning',
+  FAILED: 'error',
   PAID: 'success',
   REJECTED: 'error',
   CANCELLED: 'default'
@@ -242,7 +245,7 @@ export default function OrganizerFinancePage() {
                               </TableCell>
                               <TableCell>
                                 {requestStatus ? (
-                                  <Chip label={requestStatus} color={statusColor[requestStatus]} size="small" />
+                                  <Chip label={PAYOUT_STATUS_LABELS[requestStatus]} color={statusColor[requestStatus]} size="small" />
                                 ) : (
                                   '-'
                                 )}
@@ -301,7 +304,7 @@ export default function OrganizerFinancePage() {
                           <Stack spacing={1}>
                             <Stack direction="row" justifyContent="space-between" alignItems="center">
                               <Typography fontWeight={700}>{req.requestCode}</Typography>
-                              <Chip label={req.status} color={statusColor[req.status]} size="small" />
+                              <Chip label={PAYOUT_STATUS_LABELS[req.status]} color={statusColor[req.status]} size="small" />
                             </Stack>
                             <Typography variant="body2" color="text.secondary">
                               {req.eventTitle}
