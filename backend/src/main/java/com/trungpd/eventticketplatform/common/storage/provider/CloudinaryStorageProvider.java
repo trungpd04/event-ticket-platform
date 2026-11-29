@@ -50,6 +50,7 @@ public class CloudinaryStorageProvider implements StorageProvider {
         String subFolder = switch (fileType) {
             case EVENT_THUMBNAIL -> "events/thumbnails";
             case BANNER -> "banners";
+            case PAYOUT_PROOF -> "payouts/proofs";
         };
         return baseFolder + "/" + subFolder;
     }

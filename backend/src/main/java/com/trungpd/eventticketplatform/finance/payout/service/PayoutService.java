@@ -10,14 +10,20 @@ import com.trungpd.eventticketplatform.events.repository.EventPayoutInfoReposito
 import com.trungpd.eventticketplatform.events.repository.EventRepository;
 import com.trungpd.eventticketplatform.events.service.PlatformConfigService;
 import com.trungpd.eventticketplatform.finance.payout.PayoutStatus;
-import com.trungpd.eventticketplatform.finance.payout.dto.request.ApprovePayoutRequest;
-import com.trungpd.eventticketplatform.finance.payout.dto.request.CreatePayoutRequest;
-import com.trungpd.eventticketplatform.finance.payout.dto.request.MarkPaidRequest;
-import com.trungpd.eventticketplatform.finance.payout.dto.request.RejectPayoutRequest;
+import com.trungpd.eventticketplatform.finance.payout.PayoutAdjustmentType;
+import com.trungpd.eventticketplatform.finance.payout.dto.request.*;
+import com.trungpd.eventticketplatform.finance.payout.dto.response.PayoutAdjustmentResponse;
 import com.trungpd.eventticketplatform.finance.payout.dto.response.PayoutResponse;
+import com.trungpd.eventticketplatform.finance.payout.dto.response.PayoutStatusHistoryResponse;
 import com.trungpd.eventticketplatform.finance.payout.dto.response.PayoutSummaryResponse;
+import com.trungpd.eventticketplatform.finance.payout.entity.PayoutAdjustment;
 import com.trungpd.eventticketplatform.finance.payout.entity.PayoutRequest;
+import com.trungpd.eventticketplatform.finance.payout.entity.PayoutStatusHistory;
+import com.trungpd.eventticketplatform.finance.payout.repository.PayoutAdjustmentRepository;
 import com.trungpd.eventticketplatform.finance.payout.repository.PayoutRequestRepository;
+import com.trungpd.eventticketplatform.finance.payout.repository.PayoutStatusHistoryRepository;
+import com.trungpd.eventticketplatform.common.storage.enums.FileType;
+import com.trungpd.eventticketplatform.common.storage.service.FileUploadService;
 import com.trungpd.eventticketplatform.identity.entity.User;
 import com.trungpd.eventticketplatform.identity.service.IEmailService;
 import com.trungpd.eventticketplatform.identity.service.IUserService;
@@ -32,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -40,6 +47,9 @@ public class PayoutService implements IPayoutService {
     private final EventRepository eventRepository;
     private final EventPayoutInfoRepository eventPayoutInfoRepository;
     private final PayoutRequestRepository payoutRequestRepository;
+    private final PayoutAdjustmentRepository payoutAdjustmentRepository;
+    private final PayoutStatusHistoryRepository payoutStatusHistoryRepository;
+    private final FileUploadService fileUploadService;
     private final PayoutRevenueCalculator revenueCalculator;
     private final PayoutEligibilityService eligibilityService;
     private static final String OPTION_SET_CODE = "PAYOUT_CONFIG";
@@ -68,7 +78,7 @@ public class PayoutService implements IPayoutService {
         PayoutEligibilityResult eligibility = eligibilityService.check(event, revenue);
 
         PayoutResponse existing = payoutRequestRepository.findByEventIdAndStatusIn(
-                        eventId, List.of(PayoutStatus.PENDING, PayoutStatus.APPROVED))
+                        eventId, List.of(PayoutStatus.PENDING, PayoutStatus.APPROVED, PayoutStatus.PROCESSING, PayoutStatus.FAILED))
                 .stream().findFirst()
                 .map(this::toResponse)
                 .orElse(null);
@@ -79,7 +89,7 @@ public class PayoutService implements IPayoutService {
                 .eventStatus(event.getStatus())
                 .canRequest(eligibility.allowed())
                 .reason(eligibility.reasonCode())
-                .holdUntil(LocalDateTime.now().plusDays(
+                .holdUntil(event.getEndTime().plusDays(
                         platformConfigService.getInt(OPTION_SET_CODE, HOLD_DAYS_VALUE_CODE, DEFAULT_HOLD_DAYS)))
                 .orderCount(revenue.orderCount())
                 .grossTicketAmount(revenue.grossTicketAmount())
@@ -145,6 +155,7 @@ public class PayoutService implements IPayoutService {
 
         try {
             PayoutRequest saved = payoutRequestRepository.save(payout);
+            recordHistory(saved.getId(), null, PayoutStatus.PENDING, organizerId, request.getNote());
             notifyOrganizer(organizerId, "Yêu cầu chi trả đã gửi",
                     "Yêu cầu " + saved.getRequestCode() + " đã được gửi, đang chờ duyệt.");
             return toResponse(saved);
@@ -183,6 +194,7 @@ public class PayoutService implements IPayoutService {
         }
         payout.setStatus(PayoutStatus.CANCELLED);
         PayoutRequest saved = payoutRequestRepository.save(payout);
+        recordHistory(saved.getId(), PayoutStatus.PENDING, PayoutStatus.CANCELLED, organizerId, null);
         return toResponse(saved);
     }
 
@@ -212,17 +224,11 @@ public class PayoutService implements IPayoutService {
             throw new BusinessException("error.payout.invalid-status");
         }
 
-        long approvedAmount = request.getApprovedNetAmount() != null
-                ? request.getApprovedNetAmount()
-                : payout.getNetRevenue();
-
-        if (approvedAmount < 0) {
-            throw new BusinessException("error.validation.amount-positive");
-        }
-
-        if (approvedAmount != payout.getNetRevenue() && (request.getNote() == null || request.getNote().isBlank())) {
-            throw new BusinessException("error.payout.approval-note-required");
-        }
+        List<PayoutAdjustmentRequest> requestedAdjustments = request.getAdjustments() == null
+                ? List.of() : request.getAdjustments();
+        long adjustmentTotal = requestedAdjustments.stream().mapToLong(this::signedAmount).sum();
+        long approvedAmount = payout.getNetRevenue() + adjustmentTotal;
+        if (approvedAmount < 0) throw new BusinessException("error.payout.negative-approved-amount");
 
         payout.setApprovedNetAmount(approvedAmount);
         payout.setStatus(PayoutStatus.APPROVED);
@@ -231,6 +237,16 @@ public class PayoutService implements IPayoutService {
         payout.setNote(request.getNote());
 
         PayoutRequest saved = payoutRequestRepository.save(payout);
+        for (PayoutAdjustmentRequest adjustmentRequest : requestedAdjustments) {
+            PayoutAdjustment adjustment = new PayoutAdjustment();
+            adjustment.setPayoutId(saved.getId());
+            adjustment.setType(adjustmentRequest.getType());
+            adjustment.setAmount(adjustmentRequest.getAmount());
+            adjustment.setReason(adjustmentRequest.getReason());
+            adjustment.setCreatedBy(adminId);
+            payoutAdjustmentRepository.save(adjustment);
+        }
+        recordHistory(saved.getId(), PayoutStatus.PENDING, PayoutStatus.APPROVED, adminId, request.getNote());
         notifyOrganizer(saved.getOrganizerId(), "Yêu cầu chi trả đã được duyệt",
                 "Yêu cầu " + saved.getRequestCode() + " đã được duyệt. Số tiền dự kiến: "
                         + formatCurrency(saved.getApprovedNetAmount()) + " VND.");
@@ -253,6 +269,7 @@ public class PayoutService implements IPayoutService {
         payout.setApprovedAt(LocalDateTime.now());
 
         PayoutRequest saved = payoutRequestRepository.save(payout);
+        recordHistory(saved.getId(), PayoutStatus.PENDING, PayoutStatus.REJECTED, adminId, request.getReason());
         notifyOrganizer(saved.getOrganizerId(), "Yêu cầu chi trả bị từ chối",
                 "Yêu cầu " + saved.getRequestCode() + " bị từ chối. Lý do: " + saved.getRejectionReason());
         return toResponse(saved);
@@ -260,7 +277,7 @@ public class PayoutService implements IPayoutService {
 
     @Override
     @Transactional
-    public PayoutResponse markPaid(Long adminId, Long id, MarkPaidRequest request) {
+    public PayoutResponse process(Long adminId, Long id, ProcessPayoutRequest request) {
         PayoutRequest payout = payoutRequestRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new NotFoundException("error.payout.not-found"));
 
@@ -268,22 +285,88 @@ public class PayoutService implements IPayoutService {
             throw new BusinessException("error.payout.invalid-status");
         }
 
-        payout.setStatus(PayoutStatus.PAID);
+        if (fileUploadService.findById(request.getProofFileId()).getFileType() != FileType.PAYOUT_PROOF) {
+            throw new BusinessException("error.payout.invalid-proof");
+        }
+
+        payout.setStatus(PayoutStatus.PROCESSING);
         payout.setTransactionRef(request.getTransactionRef());
-        payout.setPaidAt(request.getPaidAt());
+        payout.setInitiatedAt(request.getInitiatedAt());
+        payout.setInitiatedBy(adminId);
         payout.setProofFileId(request.getProofFileId());
-        payout.setApprovedBy(adminId);
+        payout.setSourceBankCode(request.getSourceBankCode());
 
         try {
             PayoutRequest saved = payoutRequestRepository.save(payout);
-            notifyOrganizer(saved.getOrganizerId(), "Đã chuyển khoản doanh thu",
-                    "Yêu cầu " + saved.getRequestCode() + " đã được thanh toán. Mã giao dịch: "
-                            + saved.getTransactionRef() + ". Số tiền: "
-                            + formatCurrency(saved.getApprovedNetAmount()) + " VND.");
+            recordHistory(saved.getId(), PayoutStatus.APPROVED, PayoutStatus.PROCESSING, adminId,
+                    "Transfer initiated: " + saved.getTransactionRef());
             return toResponse(saved);
         } catch (DataIntegrityViolationException ex) {
             throw new BusinessException("error.payout.duplicate-transaction-ref");
         }
+    }
+
+    @Override
+    @Transactional
+    public PayoutResponse confirmPaid(Long adminId, Long id, ConfirmPayoutRequest request) {
+        PayoutRequest payout = payoutRequestRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("error.payout.not-found"));
+        if (payout.getStatus() != PayoutStatus.PROCESSING) throw new BusinessException("error.payout.invalid-status");
+        payout.setStatus(PayoutStatus.PAID);
+        payout.setPaidAt(request.getPaidAt());
+        payout.setReconciledAt(LocalDateTime.now());
+        payout.setReconciledBy(adminId);
+        PayoutRequest saved = payoutRequestRepository.save(payout);
+        recordHistory(saved.getId(), PayoutStatus.PROCESSING, PayoutStatus.PAID, adminId, "Bank transfer reconciled");
+        notifyOrganizer(saved.getOrganizerId(), "Đã chuyển khoản doanh thu",
+                "Yêu cầu " + saved.getRequestCode() + " đã được đối soát thành công. Mã giao dịch: "
+                        + saved.getTransactionRef() + ". Số tiền: " + formatCurrency(saved.getApprovedNetAmount()) + " VND.");
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public PayoutResponse markFailed(Long adminId, Long id, FailPayoutRequest request) {
+        PayoutRequest payout = payoutRequestRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("error.payout.not-found"));
+        if (payout.getStatus() != PayoutStatus.PROCESSING) throw new BusinessException("error.payout.invalid-status");
+        payout.setStatus(PayoutStatus.FAILED);
+        payout.setFailedAt(LocalDateTime.now());
+        payout.setFailureReason(request.getReason());
+        PayoutRequest saved = payoutRequestRepository.save(payout);
+        recordHistory(saved.getId(), PayoutStatus.PROCESSING, PayoutStatus.FAILED, adminId, request.getReason());
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public PayoutResponse retry(Long adminId, Long id) {
+        PayoutRequest payout = payoutRequestRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("error.payout.not-found"));
+        if (payout.getStatus() != PayoutStatus.FAILED) throw new BusinessException("error.payout.invalid-status");
+        payout.setStatus(PayoutStatus.APPROVED);
+        payout.setTransactionRef(null);
+        payout.setProofFileId(null);
+        payout.setInitiatedAt(null);
+        payout.setInitiatedBy(null);
+        payout.setSourceBankCode(null);
+        PayoutRequest saved = payoutRequestRepository.save(payout);
+        recordHistory(saved.getId(), PayoutStatus.FAILED, PayoutStatus.APPROVED, adminId, "Retry requested");
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public String exportCsv(PayoutStatus status, Long organizerId, Long eventId) {
+        StringBuilder csv = new StringBuilder("\uFEFFrequest_code,event_id,organizer_id,status,net_revenue,approved_amount,transaction_ref,created_at,paid_at\n");
+        for (PayoutRequest payout : payoutRequestRepository.searchForExport(status, organizerId, eventId)) {
+            csv.append(csv(payout.getRequestCode())).append(',').append(payout.getEventId()).append(',')
+                    .append(payout.getOrganizerId()).append(',').append(payout.getStatus()).append(',')
+                    .append(payout.getNetRevenue()).append(',').append(payout.getApprovedNetAmount()).append(',')
+                    .append(csv(payout.getTransactionRef())).append(',').append(csv(payout.getCreatedAt())).append(',')
+                    .append(csv(payout.getPaidAt())).append('\n');
+        }
+        return csv.toString();
     }
 
     @Override
@@ -330,11 +413,48 @@ public class PayoutService implements IPayoutService {
                 .approvedBy(payout.getApprovedBy())
                 .approvedAt(payout.getApprovedAt())
                 .paidAt(payout.getPaidAt())
+                .initiatedBy(payout.getInitiatedBy())
+                .initiatedAt(payout.getInitiatedAt())
+                .failedAt(payout.getFailedAt())
+                .failureReason(payout.getFailureReason())
+                .reconciledBy(payout.getReconciledBy())
+                .reconciledAt(payout.getReconciledAt())
+                .sourceBankCode(payout.getSourceBankCode())
                 .transactionRef(payout.getTransactionRef())
                 .proofFileId(payout.getProofFileId())
                 .createdAt(payout.getCreatedAt())
                 .updatedAt(payout.getUpdatedAt())
+                .adjustments(payoutAdjustmentRepository.findByPayoutIdOrderByCreatedAtAsc(payout.getId()).stream()
+                        .map(a -> PayoutAdjustmentResponse.builder()
+                                .id(a.getId()).type(a.getType()).amount(a.getAmount()).reason(a.getReason())
+                                .createdBy(a.getCreatedBy()).createdAt(a.getCreatedAt()).build())
+                        .collect(Collectors.toList()))
+                .statusHistory(payoutStatusHistoryRepository.findByPayoutIdOrderByCreatedAtAsc(payout.getId()).stream()
+                        .map(h -> PayoutStatusHistoryResponse.builder()
+                                .fromStatus(h.getFromStatus()).toStatus(h.getToStatus()).actorId(h.getActorId())
+                                .reason(h.getReason()).createdAt(h.getCreatedAt()).build())
+                        .collect(Collectors.toList()))
                 .build();
+    }
+
+    private long signedAmount(PayoutAdjustmentRequest request) {
+        return request.getType() == PayoutAdjustmentType.MANUAL_CREDIT
+                ? request.getAmount() : -request.getAmount();
+    }
+
+    private void recordHistory(Long payoutId, PayoutStatus from, PayoutStatus to, Long actorId, String reason) {
+        PayoutStatusHistory history = new PayoutStatusHistory();
+        history.setPayoutId(payoutId);
+        history.setFromStatus(from);
+        history.setToStatus(to);
+        history.setActorId(actorId);
+        history.setReason(reason);
+        payoutStatusHistoryRepository.save(history);
+    }
+
+    private String csv(Object value) {
+        if (value == null) return "";
+        return "\"" + value.toString().replace("\"", "\"\"") + "\"";
     }
 
     private void notifyOrganizer(Long organizerId, String subject, String body) {

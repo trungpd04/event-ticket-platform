@@ -32,7 +32,7 @@ public class PayoutEligibilityService {
             return new PayoutEligibilityResult(false, "error.payout.event-not-closed");
         }
 
-        LocalDateTime holdUntil = LocalDateTime.now().plusDays(holdDays);
+        LocalDateTime holdUntil = event.getEndTime().plusDays(holdDays);
         if (LocalDateTime.now().isBefore(holdUntil)) {
             return new PayoutEligibilityResult(false, "error.payout.hold-period");
         }
@@ -46,7 +46,7 @@ public class PayoutEligibilityService {
         }
 
         boolean exists = payoutRequestRepository.existsByEventIdAndStatusIn(
-                event.getId(), List.of(PayoutStatus.PENDING, PayoutStatus.APPROVED));
+                event.getId(), List.of(PayoutStatus.PENDING, PayoutStatus.APPROVED, PayoutStatus.PROCESSING, PayoutStatus.FAILED));
         if (exists) {
             return new PayoutEligibilityResult(false, "error.payout.already-exists");
         }

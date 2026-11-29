@@ -11,6 +11,8 @@ public enum FileType {
     EVENT_THUMBNAIL(1, 720, 958, 1_048_576L,
             Set.of("image/jpeg", "image/png", "image/webp")),
     BANNER(2, 1280, 720, null,
+            Set.of("image/jpeg", "image/png", "image/webp")),
+    PAYOUT_PROOF(3, 2560, 2560, 5_242_880L,
             Set.of("image/jpeg", "image/png", "image/webp"));
 
     private final int code;

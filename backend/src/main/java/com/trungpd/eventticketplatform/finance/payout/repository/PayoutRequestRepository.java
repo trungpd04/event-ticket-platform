@@ -44,5 +44,17 @@ public interface PayoutRequestRepository extends JpaRepository<PayoutRequest, Lo
             @Param("eventId") Long eventId,
             Pageable pageable);
 
+    @Query("""
+            SELECT p FROM PayoutRequest p
+            WHERE (:status IS NULL OR p.status = :status)
+              AND (:organizerId IS NULL OR p.organizerId = :organizerId)
+              AND (:eventId IS NULL OR p.eventId = :eventId)
+            ORDER BY p.createdAt DESC
+            """)
+    List<PayoutRequest> searchForExport(
+            @Param("status") PayoutStatus status,
+            @Param("organizerId") Long organizerId,
+            @Param("eventId") Long eventId);
+
     long countByStatus(PayoutStatus status);
 }

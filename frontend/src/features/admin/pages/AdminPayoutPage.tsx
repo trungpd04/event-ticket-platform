@@ -36,20 +36,34 @@ import { useIntl } from 'react-intl';
 import { openSnackbar } from 'api/snackbar';
 import {
   approvePayoutRequest,
+  confirmPayoutPaid,
+  exportPayouts,
   getPayoutRequests,
-  markPayoutPaid,
+  markPayoutFailed,
+  processPayout,
+  retryPayout,
   rejectPayoutRequest
 } from 'features/admin/api/payout';
-import { Payout, PayoutStatus } from 'features/organizer/api/payout';
+import {
+  PAYOUT_ADJUSTMENT_LABELS,
+  PAYOUT_ADJUSTMENT_SIGNS,
+  PAYOUT_STATUS_LABELS,
+  Payout,
+  PayoutAdjustmentType,
+  PayoutStatus
+} from 'features/organizer/api/payout';
+import { uploadFile } from 'api/files';
 import { PagedResponse } from 'types/organizer';
 import { formatCurrency, formatDateTime } from 'utils/format';
 
 // assets
-import { Bank, CloseCircle, Eye, MoneySend, TickCircle } from 'iconsax-reactjs';
+import { Bank, CloseCircle, DocumentDownload, Eye, MoneySend, Refresh, TickCircle } from 'iconsax-reactjs';
 
 const statusColor: Record<PayoutStatus, 'default' | 'primary' | 'success' | 'error' | 'warning'> = {
   PENDING: 'warning',
   APPROVED: 'primary',
+  PROCESSING: 'warning',
+  FAILED: 'error',
   PAID: 'success',
   REJECTED: 'error',
   CANCELLED: 'default'
@@ -67,10 +81,15 @@ export default function AdminPayoutPage() {
   const [size, setSize] = useState(10);
 
   const [selected, setSelected] = useState<Payout | null>(null);
-  const [action, setAction] = useState<'approve' | 'reject' | 'paid' | null>(null);
+  const [action, setAction] = useState<'view' | 'approve' | 'reject' | 'process' | 'confirm' | 'fail' | 'retry' | null>(null);
   const [note, setNote] = useState('');
   const [transactionRef, setTransactionRef] = useState('');
   const [paidAt, setPaidAt] = useState('');
+  const [sourceBankCode, setSourceBankCode] = useState('');
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [adjustmentType, setAdjustmentType] = useState<PayoutAdjustmentType | ''>('');
+  const [adjustmentAmount, setAdjustmentAmount] = useState('');
+  const [adjustmentReason, setAdjustmentReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const load = async () => {
@@ -105,6 +124,11 @@ export default function AdminPayoutPage() {
     setNote('');
     setTransactionRef('');
     setPaidAt('');
+    setSourceBankCode('');
+    setProofFile(null);
+    setAdjustmentType('');
+    setAdjustmentAmount('');
+    setAdjustmentReason('');
   };
 
   const handleSubmit = async () => {
@@ -112,11 +136,22 @@ export default function AdminPayoutPage() {
     setSubmitting(true);
     try {
       if (action === 'approve') {
-        await approvePayoutRequest(selected.id, selected.netRevenue, note.trim() || undefined);
+        const adjustments = adjustmentType && Number(adjustmentAmount) > 0
+          ? [{ type: adjustmentType, amount: Number(adjustmentAmount), reason: adjustmentReason.trim() }]
+          : [];
+        await approvePayoutRequest(selected.id, adjustments, note.trim() || undefined);
       } else if (action === 'reject') {
         await rejectPayoutRequest(selected.id, note.trim());
-      } else if (action === 'paid') {
-        await markPayoutPaid(selected.id, transactionRef.trim(), paidAt);
+      } else if (action === 'process') {
+        if (!proofFile) return;
+        const proof = await uploadFile(proofFile, 3);
+        await processPayout(selected.id, transactionRef.trim(), paidAt, proof.id, sourceBankCode.trim());
+      } else if (action === 'confirm') {
+        await confirmPayoutPaid(selected.id, paidAt);
+      } else if (action === 'fail') {
+        await markPayoutFailed(selected.id, note.trim());
+      } else if (action === 'retry') {
+        await retryPayout(selected.id);
       }
       openSnackbar({
         open: true,
@@ -138,7 +173,7 @@ export default function AdminPayoutPage() {
     }
   };
 
-  const openDialog = (req: Payout, a: 'approve' | 'reject' | 'paid') => {
+  const openDialog = (req: Payout, a: 'view' | 'approve' | 'reject' | 'process' | 'confirm' | 'fail' | 'retry') => {
     setSelected(req);
     setAction(a);
     setNote('');
@@ -170,13 +205,14 @@ export default function AdminPayoutPage() {
                   }}
                 >
                   <MenuItem value="">{intl.formatMessage({ id: 'common.all', defaultMessage: 'All' })}</MenuItem>
-                  <MenuItem value="PENDING">PENDING</MenuItem>
-                  <MenuItem value="APPROVED">APPROVED</MenuItem>
-                  <MenuItem value="PAID">PAID</MenuItem>
-                  <MenuItem value="REJECTED">REJECTED</MenuItem>
-                  <MenuItem value="CANCELLED">CANCELLED</MenuItem>
+                  {(Object.keys(PAYOUT_STATUS_LABELS) as PayoutStatus[]).map((status) => (
+                    <MenuItem key={status} value={status}>{PAYOUT_STATUS_LABELS[status]}</MenuItem>
+                  ))}
                 </Select>
               </FormControl>
+              <Button variant="outlined" startIcon={<DocumentDownload size={17} />} onClick={() => exportPayouts(statusFilter || undefined)}>
+                CSV
+              </Button>
             </Stack>
 
             {loading ? (
@@ -225,11 +261,11 @@ export default function AdminPayoutPage() {
                             </Typography>
                           </TableCell>
                           <TableCell>
-                            <Chip label={req.status} color={statusColor[req.status]} size="small" />
+                            <Chip label={PAYOUT_STATUS_LABELS[req.status]} color={statusColor[req.status]} size="small" />
                           </TableCell>
                           <TableCell align="right">
                             <Stack direction="row" spacing={1} justifyContent="flex-end">
-                              <Button size="small" variant="outlined" startIcon={<Eye size={16} />} onClick={() => openDialog(req, 'approve')}>
+                              <Button size="small" variant="outlined" startIcon={<Eye size={16} />} onClick={() => openDialog(req, 'view')}>
                                 {intl.formatMessage({ id: 'common.view', defaultMessage: 'View' })}
                               </Button>
                               {req.status === 'PENDING' && (
@@ -243,9 +279,18 @@ export default function AdminPayoutPage() {
                                 </>
                               )}
                               {req.status === 'APPROVED' && (
-                                <Button size="small" color="primary" startIcon={<MoneySend size={16} />} onClick={() => openDialog(req, 'paid')}>
-                                  {intl.formatMessage({ id: 'adminPayout.markPaid', defaultMessage: 'Mark paid' })}
+                                <Button size="small" color="primary" startIcon={<MoneySend size={16} />} onClick={() => openDialog(req, 'process')}>
+                                  {intl.formatMessage({ id: 'adminPayout.transfer', defaultMessage: 'Record transfer' })}
                                 </Button>
+                              )}
+                              {req.status === 'PROCESSING' && (
+                                <>
+                                  <Button size="small" color="success" onClick={() => openDialog(req, 'confirm')}>Confirm</Button>
+                                  <Button size="small" color="error" onClick={() => openDialog(req, 'fail')}>Failed</Button>
+                                </>
+                              )}
+                              {req.status === 'FAILED' && (
+                                <Button size="small" startIcon={<Refresh size={16} />} onClick={() => openDialog(req, 'retry')}>Retry</Button>
                               )}
                             </Stack>
                           </TableCell>
@@ -314,14 +359,36 @@ export default function AdminPayoutPage() {
               </Stack>
 
               {action === 'approve' && (
-                <TextField
-                  label={intl.formatMessage({ id: 'adminPayout.approvalNote', defaultMessage: 'Approval note (optional)' })}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  multiline
-                  rows={2}
-                  fullWidth
-                />
+                <Stack spacing={2}>
+                  <TextField
+                    select
+                    label="Adjustment (optional)"
+                    value={adjustmentType}
+                    onChange={(e) => setAdjustmentType(e.target.value as PayoutAdjustmentType | '')}
+                    fullWidth
+                  >
+                    <MenuItem value="">No adjustment</MenuItem>
+                    {(Object.keys(PAYOUT_ADJUSTMENT_LABELS) as PayoutAdjustmentType[]).map((type) => (
+                      <MenuItem key={type} value={type}>
+                        {PAYOUT_ADJUSTMENT_SIGNS[type] > 0 ? '+' : '−'} {PAYOUT_ADJUSTMENT_LABELS[type]}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                  {adjustmentType && (
+                    <>
+                      <TextField label="Adjustment amount" type="number" value={adjustmentAmount} onChange={(e) => setAdjustmentAmount(e.target.value)} required />
+                      <TextField label="Adjustment reason" value={adjustmentReason} onChange={(e) => setAdjustmentReason(e.target.value)} required />
+                    </>
+                  )}
+                  <TextField
+                    label={intl.formatMessage({ id: 'adminPayout.approvalNote', defaultMessage: 'Approval note (optional)' })}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    multiline
+                    rows={2}
+                    fullWidth
+                  />
+                </Stack>
               )}
 
               {action === 'reject' && (
@@ -336,7 +403,7 @@ export default function AdminPayoutPage() {
                 />
               )}
 
-              {action === 'paid' && (
+              {action === 'process' && (
                 <Stack spacing={2}>
                   <TextField
                     label={intl.formatMessage({ id: 'adminPayout.transactionRef', defaultMessage: 'Transaction reference' })}
@@ -346,14 +413,51 @@ export default function AdminPayoutPage() {
                     required
                   />
                   <TextField
-                    label={intl.formatMessage({ id: 'adminPayout.paidAt', defaultMessage: 'Paid at' })}
+                    label={intl.formatMessage({ id: 'adminPayout.initiatedAt', defaultMessage: 'Transfer initiated at' })}
                     type="datetime-local"
                     value={paidAt}
                     onChange={(e) => setPaidAt(e.target.value)}
                     fullWidth
                     required
                   />
+                  <TextField label="Source bank code" value={sourceBankCode} onChange={(e) => setSourceBankCode(e.target.value)} required />
+                  <Button component="label" variant="outlined">
+                    {proofFile ? proofFile.name : 'Upload transfer proof'}
+                    <input hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setProofFile(e.target.files?.[0] || null)} />
+                  </Button>
                 </Stack>
+              )}
+
+              {action === 'confirm' && (
+                <TextField label="Paid at" type="datetime-local" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} fullWidth required />
+              )}
+
+              {action === 'fail' && (
+                <TextField label="Failure reason" value={note} onChange={(e) => setNote(e.target.value)} multiline rows={2} required />
+              )}
+
+              {action === 'retry' && <Typography>Clear the failed transfer details and return this payout to APPROVED?</Typography>}
+
+              {selected.adjustments?.length > 0 && (
+                <Box>
+                  <Typography fontWeight={700} mb={1}>Adjustments</Typography>
+                  {selected.adjustments.map((item) => (
+                    <Typography key={item.id} variant="body2">
+                      {PAYOUT_ADJUSTMENT_LABELS[item.type]}: {PAYOUT_ADJUSTMENT_SIGNS[item.type] > 0 ? '+' : '−'}{formatCurrency(item.amount, intl.locale)} — {item.reason}
+                    </Typography>
+                  ))}
+                </Box>
+              )}
+
+              {selected.statusHistory?.length > 0 && (
+                <Box>
+                  <Typography fontWeight={700} mb={1}>Status history</Typography>
+                  {selected.statusHistory.map((item, index) => (
+                    <Typography key={`${item.createdAt}-${index}`} variant="body2" color="text.secondary">
+                      {formatDateTime(item.createdAt, intl.locale)}: {item.fromStatus ? PAYOUT_STATUS_LABELS[item.fromStatus] : 'Khởi tạo'} → {PAYOUT_STATUS_LABELS[item.toStatus]}{item.reason ? ` — ${item.reason}` : ''}
+                    </Typography>
+                  ))}
+                </Box>
               )}
             </Stack>
           )}
@@ -362,7 +466,7 @@ export default function AdminPayoutPage() {
           <Button onClick={resetDialog} color="secondary">
             {intl.formatMessage({ id: 'common.cancel', defaultMessage: 'Cancel' })}
           </Button>
-          {action && (
+          {action && action !== 'view' && (
             <Button
               variant="contained"
               color={action === 'reject' ? 'error' : 'primary'}
@@ -370,7 +474,10 @@ export default function AdminPayoutPage() {
               disabled={
                 submitting ||
                 (action === 'reject' && !note.trim()) ||
-                (action === 'paid' && (!transactionRef.trim() || !paidAt))
+                (action === 'process' && (!transactionRef.trim() || !paidAt || !sourceBankCode.trim() || !proofFile)) ||
+                (action === 'confirm' && !paidAt) ||
+                (action === 'fail' && !note.trim()) ||
+                (action === 'approve' && !!adjustmentType && (!adjustmentAmount || Number(adjustmentAmount) <= 0 || !adjustmentReason.trim()))
               }
             >
               {submitting
@@ -379,7 +486,13 @@ export default function AdminPayoutPage() {
                 ? intl.formatMessage({ id: 'adminPayout.approve', defaultMessage: 'Approve' })
                 : action === 'reject'
                 ? intl.formatMessage({ id: 'adminPayout.reject', defaultMessage: 'Reject' })
-                : intl.formatMessage({ id: 'adminPayout.markPaid', defaultMessage: 'Mark paid' })}
+                : action === 'process'
+                ? intl.formatMessage({ id: 'adminPayout.transfer', defaultMessage: 'Record transfer' })
+                : action === 'confirm'
+                ? 'Confirm paid'
+                : action === 'fail'
+                ? 'Mark failed'
+                : 'Retry'}
             </Button>
           )}
         </DialogActions>
