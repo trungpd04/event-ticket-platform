@@ -50,7 +50,10 @@ public class PromotionService implements IPromotionService {
     }
 
     @Transactional(readOnly = true)
-    public List<PromotionResponse> getPromotionsByEvent(Long eventId) {
+    public List<PromotionResponse> getPromotionsByEvent(Long userId, Long eventId) {
+        User user = userService.findById(userId);
+        Event event = eventService.findEventById(eventId);
+        validateEventOwnership(event, user.getId());
         return promotionRepository.findByEventId(eventId).stream()
                 .map(promotionMapper::toResponse)
                 .toList();

@@ -27,6 +27,17 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     List<Order> findByStatusAndExpiredAtBefore(OrderStatus status, LocalDateTime expiredAt);
 
+    List<Order> findByEventIdAndStatus(Long eventId, OrderStatus status);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE Order o
+            SET o.status = com.trungpd.eventticketplatform.orders.enums.OrderStatus.CANCELLED
+            WHERE o.id = :orderId
+              AND o.status = com.trungpd.eventticketplatform.orders.enums.OrderStatus.PENDING_PAYMENT
+            """)
+    int cancelPendingOrder(@Param("orderId") Long orderId);
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
             UPDATE Order o

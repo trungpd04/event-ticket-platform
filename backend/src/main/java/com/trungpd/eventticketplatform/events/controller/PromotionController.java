@@ -40,8 +40,9 @@ public class PromotionController {
     @PreAuthorize("hasRole('ORGANIZER')")
     @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<ApiResponse<List<PromotionResponse>>> getPromotionsByEvent(
+            @AuthenticationPrincipal Long userId,
             @PathVariable Long eventId) {
-        List<PromotionResponse> response = promotionService.getPromotionsByEvent(eventId);
+        List<PromotionResponse> response = promotionService.getPromotionsByEvent(userId, eventId);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 

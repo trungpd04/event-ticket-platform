@@ -14,5 +14,5 @@ public interface ITicketService {
 
     void releaseTickets(Long userId, String reservationId);
 
-    TicketStatusResponse getTicketStatus(Long ticketId);
+    TicketStatusResponse getTicketStatus(Long userId, Long ticketId);
 }

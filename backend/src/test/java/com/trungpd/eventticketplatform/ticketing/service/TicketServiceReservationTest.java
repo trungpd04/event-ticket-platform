@@ -306,4 +306,62 @@ class TicketServiceReservationTest {
 
         assertEquals("error.order.cannot-release", ex.getMessageKey());
     }
+
+    @Test
+    void getTicketStatus_owner_shouldReturnStatus() {
+        Ticket ticket = ticket(501L);
+        ticket.setOrderDetailId(200L);
+        OrderDetail detail = new OrderDetail();
+        detail.setId(200L);
+        detail.setOrderId(100L);
+        Order order = new Order();
+        order.setId(100L);
+        order.setCustomerId(1L);
+
+        when(userService.findById(1L)).thenReturn(user);
+        when(ticketRepository.findById(501L)).thenReturn(Optional.of(ticket));
+        when(orderDetailRepository.findById(200L)).thenReturn(Optional.of(detail));
+        when(orderRepository.findById(100L)).thenReturn(Optional.of(order));
+
+        assertEquals(TicketStatus.RESERVED, ticketService.getTicketStatus(1L, 501L).getStatus());
+    }
+
+    @Test
+    void getTicketStatus_notOwner_shouldThrow() {
+        Ticket ticket = ticket(501L);
+        ticket.setOrderDetailId(200L);
+        OrderDetail detail = new OrderDetail();
+        detail.setOrderId(100L);
+        Order order = new Order();
+        order.setCustomerId(99L);
+
+        when(userService.findById(1L)).thenReturn(user);
+        when(ticketRepository.findById(501L)).thenReturn(Optional.of(ticket));
+        when(orderDetailRepository.findById(200L)).thenReturn(Optional.of(detail));
+        when(orderRepository.findById(100L)).thenReturn(Optional.of(order));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> ticketService.getTicketStatus(1L, 501L));
+
+        assertEquals("error.ticket.not-owner", ex.getMessageKey());
+    }
+
+    @Test
+    void closeTicketSales_shouldCancelPendingOrdersAndReleaseReservedTickets() {
+        Order order = new Order();
+        order.setId(100L);
+        OrderDetail detail = new OrderDetail();
+        detail.setId(200L);
+
+        when(orderRepository.findByEventIdAndStatus(1L, OrderStatus.PENDING_PAYMENT))
+                .thenReturn(List.of(order));
+        when(orderRepository.cancelPendingOrder(100L)).thenReturn(1);
+        when(orderDetailRepository.findByOrderId(100L)).thenReturn(List.of(detail));
+        when(ticketRepository.releaseTicketsByOrderDetailIds(List.of(200L))).thenReturn(2);
+
+        ticketService.closeTicketSales(1L);
+
+        verify(orderRepository).cancelPendingOrder(100L);
+        verify(ticketRepository).releaseTicketsByOrderDetailIds(List.of(200L));
+    }
 }

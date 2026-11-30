@@ -48,8 +48,9 @@ public class TicketReservationController {
     @PreAuthorize("hasRole('CUSTOMER')")
     @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<ApiResponse<TicketStatusResponse>> getTicketStatus(
+            @AuthenticationPrincipal Long userId,
             @PathVariable Long id) {
-        TicketStatusResponse response = ticketService.getTicketStatus(id);
+        TicketStatusResponse response = ticketService.getTicketStatus(userId, id);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
