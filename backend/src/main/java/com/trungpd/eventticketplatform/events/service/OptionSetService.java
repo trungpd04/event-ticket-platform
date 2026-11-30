@@ -1,5 +1,6 @@
 package com.trungpd.eventticketplatform.events.service;
 
+import com.trungpd.eventticketplatform.common.constant.Constants;
 import com.trungpd.eventticketplatform.common.exception.NotFoundException;
 import com.trungpd.eventticketplatform.events.dto.request.OptionSetRequest;
 import com.trungpd.eventticketplatform.events.dto.request.OptionSetValueRequest;
@@ -48,7 +49,7 @@ public class OptionSetService implements IOptionSetService {
     @Transactional(readOnly = true)
     public List<OptionSetValueResponse> getValuesByCode(String code) {
         return optionSetValueRepository
-                .findAllByOptionSetCodeAndStatusOrderBySortOrderAsc(code, "ACTIVE")
+                .findAllByOptionSetCodeAndStatusOrderBySortOrderAsc(code, Constants.ACTIVE)
                 .stream()
                 .map(optionSetValueMapper::toResponse)
                 .toList();

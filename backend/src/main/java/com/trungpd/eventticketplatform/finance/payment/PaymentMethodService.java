@@ -1,5 +1,6 @@
 package com.trungpd.eventticketplatform.finance.payment;
 
+import com.trungpd.eventticketplatform.common.constant.Constants;
 import com.trungpd.eventticketplatform.events.entity.OptionSetValue;
 import com.trungpd.eventticketplatform.events.repository.OptionSetValueRepository;
 import lombok.RequiredArgsConstructor;
@@ -14,13 +15,12 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PaymentMethodService implements IPaymentMethodService {
 
-    private static final String OPTION_SET_CODE = "PAYMENT_METHODS";
-
     private final OptionSetValueRepository optionSetValueRepository;
 
     public List<PaymentMethod> getActivePaymentMethods() {
         List<OptionSetValue> values = optionSetValueRepository
-                .findAllByOptionSetCodeAndStatusOrderBySortOrderAsc(OPTION_SET_CODE, "ACTIVE");
+                .findAllByOptionSetCodeAndStatusOrderBySortOrderAsc(
+                        Constants.OptionSet.Payment.METHODS_CODE, Constants.ACTIVE);
 
         if (values.isEmpty()) {
             return getDefaultPaymentMethods();

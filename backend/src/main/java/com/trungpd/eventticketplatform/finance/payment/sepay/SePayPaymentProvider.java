@@ -1,6 +1,8 @@
 package com.trungpd.eventticketplatform.finance.payment.sepay;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.trungpd.eventticketplatform.common.constant.Constants;
+import com.trungpd.eventticketplatform.common.util.DataUtils;
 import com.trungpd.eventticketplatform.events.entity.Event;
 import com.trungpd.eventticketplatform.events.entity.OptionSetValue;
 import com.trungpd.eventticketplatform.events.repository.EventRepository;
@@ -37,9 +39,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SePayPaymentProvider implements PaymentProvider {
 
-    private static final String OPTION_SET_CODE = "PAYMENT_CONFIG";
-    private static final String MAX_POLL_COUNT_CODE = "MAX_POLL_COUNT";
-    private static final String FREQUENCE_POLL_CODE = "FREQUENCE_CALL_API_POLL";
     private static final int PAYMENT_CODE_SUFFIX_LENGTH = 8;
 
     private final SePayProperties properties;
@@ -77,8 +76,10 @@ public class SePayPaymentProvider implements PaymentProvider {
                 content
         );
 
-        int maxPollCount = getIntOption(MAX_POLL_COUNT_CODE, 300);
-        int frequenceCallApiPoll = getIntOption(FREQUENCE_POLL_CODE, 3000);
+        int maxPollCount = getIntOption(Constants.OptionSet.Payment.MAX_POLL_COUNT,
+                Constants.OptionSet.Payment.DEFAULT_MAX_POLL_COUNT);
+        int frequenceCallApiPoll = getIntOption(Constants.OptionSet.Payment.POLL_FREQUENCY_MILLIS,
+                Constants.OptionSet.Payment.DEFAULT_POLL_FREQUENCY_MILLIS);
 
         return PaymentResponse.builder()
                 .provider(PaymentProviderType.SEPAY)
@@ -243,7 +244,7 @@ public class SePayPaymentProvider implements PaymentProvider {
 
     private String generatePaymentCode() {
         String prefix = properties.getPaymentPrefix();
-        if (prefix == null || prefix.isBlank()) {
+        if (DataUtils.isBlank(prefix)) {
             prefix = "DH";
         }
         String suffix = generateRandomAlphanumeric(PAYMENT_CODE_SUFFIX_LENGTH);
@@ -261,17 +262,10 @@ public class SePayPaymentProvider implements PaymentProvider {
     }
 
     private int getIntOption(String code, int defaultValue) {
-        return optionSetValueRepository.findByOptionSetCodeAndCode(OPTION_SET_CODE, code)
+        String value = optionSetValueRepository
+                .findByOptionSetCodeAndCode(Constants.OptionSet.Payment.CONFIG_CODE, code)
                 .map(OptionSetValue::getValue)
-                .map(this::parseInt)
-                .orElse(defaultValue);
-    }
-
-    private int parseInt(String value) {
-        try {
-            return Integer.parseInt(value);
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+                .orElse(null);
+        return DataUtils.configInt(value, defaultValue);
     }
 }
