@@ -1,7 +1,9 @@
 package com.trungpd.eventticketplatform.ticketing.service;
 
+import com.trungpd.eventticketplatform.common.constant.Constants;
 import com.trungpd.eventticketplatform.common.exception.BusinessException;
 import com.trungpd.eventticketplatform.common.exception.NotFoundException;
+import com.trungpd.eventticketplatform.common.util.DataUtils;
 import com.trungpd.eventticketplatform.events.entity.Event;
 import com.trungpd.eventticketplatform.events.entity.EventStatus;
 import com.trungpd.eventticketplatform.events.entity.OptionSetValue;
@@ -275,21 +277,21 @@ public class TicketService implements ITicketService {
 
     private int getReservationMinutes() {
         OptionSetValue setting = optionSetValueRepository
-                .findByOptionSetCodeAndCode("RESERVATION_CONFIG", "RESERVATION_MINUTES")
-                .orElseThrow(() -> new BusinessException("error.reservation.minutes.config-missing"));
-        if (!"ACTIVE".equalsIgnoreCase(setting.getStatus())) {
+                .findByOptionSetCodeAndCode(
+                        Constants.OptionSet.Reservation.CODE,
+                        Constants.OptionSet.Reservation.MINUTES)
+                .orElse(null);
+        if (setting != null && !Constants.ACTIVE.equalsIgnoreCase(setting.getStatus())) {
             throw new BusinessException("error.reservation.minutes.config-invalid");
         }
 
-        try {
-            int minutes = Integer.parseInt(setting.getValue());
-            if (minutes < 1) {
-                throw new NumberFormatException("must be positive");
-            }
-            return minutes;
-        } catch (NumberFormatException exception) {
+        int minutes = DataUtils.configInt(
+                setting == null ? null : setting.getValue(),
+                Constants.OptionSet.Reservation.DEFAULT_MINUTES);
+        if (minutes < 1) {
             throw new BusinessException("error.reservation.minutes.config-invalid");
         }
+        return minutes;
     }
 
     private String generateReservationCode() {
