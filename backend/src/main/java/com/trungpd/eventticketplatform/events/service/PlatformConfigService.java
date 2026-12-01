@@ -15,6 +15,9 @@ public class PlatformConfigService {
     @Transactional(readOnly = true)
     public String getString(String optionSetCode, String valueCode, String defaultValue) {
         return optionSetValueRepository.findByOptionSetCodeAndCode(optionSetCode, valueCode)
+                .filter(item -> "ACTIVE".equalsIgnoreCase(item.getStatus()))
+                .filter(item -> item.getOptionSet() != null
+                        && "ACTIVE".equalsIgnoreCase(item.getOptionSet().getStatus()))
                 .map(OptionSetValue::getValue)
                 .map(String::trim)
                 .filter(value -> !value.isBlank())

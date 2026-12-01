@@ -1,5 +1,9 @@
 package com.trungpd.eventticketplatform.identity.security;
 
+import com.trungpd.eventticketplatform.identity.entity.Role;
+import com.trungpd.eventticketplatform.identity.entity.User;
+import com.trungpd.eventticketplatform.identity.entity.UserStatus;
+import com.trungpd.eventticketplatform.identity.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,6 +25,7 @@ import java.util.stream.Collectors;
 public class JwtFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
+    private final UserRepository userRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -30,18 +35,23 @@ public class JwtFilter extends OncePerRequestFilter {
 
         if (StringUtils.hasText(token) && jwtUtil.isTokenValid(token) && jwtUtil.isAccessToken(token)) {
             Long userId = jwtUtil.extractSubject(token);
-            List<String> roles = jwtUtil.extractRoles(token);
+            User user = userRepository.findById(userId)
+                    .filter(candidate -> candidate.getStatus() == UserStatus.ACTIVE)
+                    .orElse(null);
 
-            List<SimpleGrantedAuthority> authorities = roles == null
-                    ? List.of()
-                    : roles.stream()
-                            .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
-                            .collect(Collectors.toList());
+            if (user != null) {
+                List<SimpleGrantedAuthority> authorities = user.getRoles() == null
+                        ? List.of()
+                        : user.getRoles().stream()
+                                .map(Role::name)
+                                .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
+                                .collect(Collectors.toList());
 
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(userId, null, authorities);
+                UsernamePasswordAuthenticationToken authentication =
+                        new UsernamePasswordAuthenticationToken(userId, null, authorities);
 
-            SecurityContextHolder.getContext().setAuthentication(authentication);
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+            }
         }
 
         filterChain.doFilter(request, response);
