@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -95,6 +96,14 @@ public class OptionSetService implements IOptionSetService {
         optionSetValueMapper.updateEntityFromRequest(request, value);
         OptionSetValue updated = optionSetValueRepository.save(value);
         return optionSetValueMapper.toResponse(updated);
+    }
+
+    @Override
+    public OptionSetValueResponse getOptionSetValueByOptionSetCodeAndCode(String optionSetCode, String valueCode) {
+        OptionSetValue value = optionSetValueRepository
+                .findByOptionSetCodeAndCode(optionSetCode,valueCode)
+                .orElseThrow(() -> new NotFoundException("error.option-set-value.not-found"));
+        return  optionSetValueMapper.toResponse(value);
     }
 
     @Transactional(readOnly = true)

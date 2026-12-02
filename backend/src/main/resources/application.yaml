@@ -35,6 +35,3 @@ app:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000,https://test.letticket.live,https://letticket.live}
   scheduler:
     time-zone: ${APP_SCHEDULER_TIME_ZONE:Asia/Ho_Chi_Minh}
-  payout:
-    hold-days: ${APP_PAYOUT_HOLD_DAYS:7}
-    min-amount: ${APP_PAYOUT_MIN_AMOUNT:100000}
