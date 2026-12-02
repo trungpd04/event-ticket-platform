@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -9,11 +8,11 @@ import '../../../core/utils/formatters.dart';
 class ScannerScreen extends StatefulWidget {
   const ScannerScreen({
     super.key,
-    required this.token,
+    required this.apiClient,
     required this.onCheckedIn,
   });
 
-  final String token;
+  final ApiClient apiClient;
   final ValueChanged<Map<String, dynamic>> onCheckedIn;
 
   @override
@@ -43,7 +42,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
     });
 
     try {
-      final response = await ApiClient(token: widget.token).post(
+      final response = await widget.apiClient.post(
         path: '/api/v1/check-in',
         body: {'qrCode': code.trim()},
       );
@@ -54,10 +53,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
       if (mounted) showResult(item, success: true);
     } catch (error) {
       if (mounted) {
-        showResult(
-          {'message': readableError(error)},
-          success: false,
-        );
+        showResult({'message': readableError(error)}, success: false);
       }
     } finally {
       if (mounted) {
@@ -79,10 +75,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
     }
   }
 
-  void showResult(
-      Map<String, dynamic> item, {
-        required bool success,
-      }) {
+  void showResult(Map<String, dynamic> item, {required bool success}) {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
@@ -105,10 +98,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
             const SizedBox(height: 14),
             Text(
               success ? 'Check-in thành công!' : 'Không thể check-in',
-              style: const TextStyle(
-                fontSize: 21,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             Text(
@@ -116,10 +106,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   ? '${item['eventName'] ?? 'Vé hợp lệ'}\n${item['ticketTypeName'] ?? ''}'
                   : '${item['message']}',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.muted,
-                height: 1.5,
-              ),
+              style: const TextStyle(color: AppColors.muted, height: 1.5),
             ),
             const SizedBox(height: 22),
             SizedBox(
@@ -149,10 +136,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
               const Expanded(
                 child: Text(
                   'Quét vé',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
                 ),
               ),
               IconButton(
@@ -187,10 +171,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                       width: 250,
                       height: 250,
                       decoration: BoxDecoration(
-                        border: Border.all(
-                          color: AppColors.primary,
-                          width: 3,
-                        ),
+                        border: Border.all(color: AppColors.primary, width: 3),
                         borderRadius: BorderRadius.circular(24),
                       ),
                     ),
@@ -232,10 +213,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   borderRadius: BorderRadius.circular(14),
                   child: const Padding(
                     padding: EdgeInsets.all(16),
-                    child: Icon(
-                      Icons.arrow_forward,
-                      color: Colors.white,
-                    ),
+                    child: Icon(Icons.arrow_forward, color: Colors.white),
                   ),
                 ),
               ),

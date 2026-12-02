@@ -1,43 +1,118 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../config/app_config.dart';
+import 'auth_service.dart';
+
+class ApiException implements Exception {
+  const ApiException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
 class ApiClient {
-  ApiClient({String? token}) : _token = token;
+  ApiClient({required AuthService authService, http.Client? httpClient})
+    : _authService = authService,
+      _httpClient = httpClient ?? http.Client();
 
-  static const baseUrl = String.fromEnvironment(
-    'API_URL',
-    defaultValue: 'http://localhost:8081',
-  );
+  final AuthService _authService;
+  final http.Client _httpClient;
 
-  final String? _token;
-
-  Map<String, String> get _headers => {
-        'Content-Type': 'application/json',
-        if (_token != null) 'Authorization': 'Bearer $_token',
-      };
-
-  Future<Map<String, dynamic>> post({required String path, required Map<String, dynamic> body}) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl$path'),
-      headers: _headers,
-      body: jsonEncode(body),
-    );
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    _ensureSuccess(response.statusCode, data);
-    return data;
+  Future<Map<String, dynamic>> post({
+    required String path,
+    required Map<String, dynamic> body,
+  }) {
+    return _send(method: 'POST', path: path, body: body);
   }
 
   Future<dynamic> get(String path) async {
-    final response = await http.get(Uri.parse('$baseUrl$path'), headers: _headers);
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    _ensureSuccess(response.statusCode, data);
-    return data['data'];
+    final envelope = await _send(method: 'GET', path: path);
+    return envelope['data'];
   }
 
-  void _ensureSuccess(int statusCode, Map<String, dynamic> data) {
-    if (statusCode < 200 || statusCode >= 300 || data['success'] == false) {
-      throw Exception(data['message'] ?? 'Không thể thực hiện yêu cầu');
+  Future<Map<String, dynamic>> _send({
+    required String method,
+    required String path,
+    Map<String, dynamic>? body,
+    bool retryAfterRefresh = true,
+  }) async {
+    final session = await _authService.validSession();
+    if (session == null) {
+      throw const ApiException(
+        'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+        statusCode: 401,
+      );
     }
+
+    try {
+      final uri = Uri.parse('${AppConfig.normalizedApiUrl}$path');
+      final headers = {
+        'Accept': 'application/json',
+        'Accept-Language': 'vi-VN',
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ${session.accessToken}',
+      };
+      final http.Response response;
+      if (method == 'GET') {
+        response = await _httpClient
+            .get(uri, headers: headers)
+            .timeout(const Duration(seconds: 15));
+      } else {
+        response = await _httpClient
+            .post(uri, headers: headers, body: jsonEncode(body))
+            .timeout(const Duration(seconds: 15));
+      }
+
+      if (response.statusCode == 401 && retryAfterRefresh) {
+        final refreshed = await _authService.validSession(forceRefresh: true);
+        if (refreshed == null) {
+          throw const ApiException(
+            'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+            statusCode: 401,
+          );
+        }
+        return _send(
+          method: method,
+          path: path,
+          body: body,
+          retryAfterRefresh: false,
+        );
+      }
+
+      final decoded = _decodeResponse(response.body);
+      if (response.statusCode < 200 ||
+          response.statusCode >= 300 ||
+          decoded['success'] == false) {
+        throw ApiException(
+          decoded['message']?.toString() ?? 'Không thể thực hiện yêu cầu.',
+          statusCode: response.statusCode,
+        );
+      }
+      return decoded;
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw const ApiException('Máy chủ phản hồi quá lâu. Vui lòng thử lại.');
+    } on SocketException {
+      throw const ApiException('Không thể kết nối đến máy chủ.');
+    } on FormatException {
+      throw const ApiException('Phản hồi máy chủ không hợp lệ.');
+    } on http.ClientException {
+      throw const ApiException('Không thể kết nối đến máy chủ.');
+    }
+  }
+
+  Map<String, dynamic> _decodeResponse(String body) {
+    if (body.trim().isEmpty) return <String, dynamic>{};
+    final decoded = jsonDecode(body);
+    if (decoded is! Map<String, dynamic>) throw const FormatException();
+    return decoded;
   }
 }

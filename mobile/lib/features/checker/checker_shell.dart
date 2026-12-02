@@ -1,17 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/constants/app_colors.dart';
-import '../auth/auth_gate.dart';
+import '../../core/services/api_client.dart';
+import '../../core/services/auth_service.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'history/history_screen.dart';
 import 'profile/profile_screen.dart';
 import 'scanner/scanner_screen.dart';
 
 class CheckerShell extends StatefulWidget {
-  const CheckerShell({super.key, required this.token});
+  const CheckerShell({
+    super.key,
+    required this.apiClient,
+    required this.authService,
+    required this.onLoggedOut,
+  });
 
-  final String token;
+  final ApiClient apiClient;
+  final AuthService authService;
+  final VoidCallback onLoggedOut;
 
   @override
   State<CheckerShell> createState() => _CheckerShellState();
@@ -24,8 +31,11 @@ class _CheckerShellState extends State<CheckerShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      DashboardScreen(token: widget.token, checkedIn: checkedIn),
-      ScannerScreen(token: widget.token, onCheckedIn: (item) => setState(() => checkedIn.insert(0, item))),
+      DashboardScreen(apiClient: widget.apiClient, checkedIn: checkedIn),
+      ScannerScreen(
+        apiClient: widget.apiClient,
+        onCheckedIn: (item) => setState(() => checkedIn.insert(0, item)),
+      ),
       HistoryScreen(items: checkedIn),
       ProfileScreen(onLogout: logout),
     ];
@@ -38,24 +48,30 @@ class _CheckerShellState extends State<CheckerShell> {
         selectedIndex: tab,
         onDestinationSelected: (value) => setState(() => tab = value),
         backgroundColor: AppColors.surface,
-        indicatorColor: AppColors.primary.withOpacity(.22),
+        indicatorColor: AppColors.primary.withValues(alpha: .22),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'Tổng quan'),
-          NavigationDestination(icon: Icon(Icons.qr_code_scanner), label: 'Quét vé'),
+          NavigationDestination(
+            icon: Icon(Icons.grid_view_outlined),
+            selectedIcon: Icon(Icons.grid_view),
+            label: 'Tổng quan',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.qr_code_scanner),
+            label: 'Quét vé',
+          ),
           NavigationDestination(icon: Icon(Icons.history), label: 'Lịch sử'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'Tài khoản'),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            label: 'Tài khoản',
+          ),
         ],
       ),
     );
   }
 
   Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('access_token');
+    await widget.authService.logout();
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const AuthGate()),
-      (_) => false,
-    );
+    widget.onLoggedOut();
   }
 }

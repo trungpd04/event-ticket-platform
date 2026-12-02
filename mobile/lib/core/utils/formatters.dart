@@ -9,4 +9,5 @@ String formatEventDate(dynamic value) {
   return '$day/$month/${date.year} • $hour:$minute';
 }
 
-String readableError(Object error) => error.toString().replaceFirst('Exception: ', '');
+String readableError(Object error) =>
+    error.toString().replaceFirst('Exception: ', '');
