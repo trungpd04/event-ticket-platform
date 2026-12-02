@@ -1,11 +1,14 @@
 package com.trungpd.eventticketplatform.operations.service;
 
+import com.trungpd.eventticketplatform.common.constant.Constants;
+import com.trungpd.eventticketplatform.common.util.DataUtils;
+import com.trungpd.eventticketplatform.events.dto.response.OptionSetValueResponse;
+import com.trungpd.eventticketplatform.events.service.OptionSetService;
 import com.trungpd.eventticketplatform.operations.entity.CheckInLog;
 import com.trungpd.eventticketplatform.operations.enums.CheckInResult;
 import com.trungpd.eventticketplatform.operations.repository.CheckInLogRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,9 +47,7 @@ public class CheckInAuditService {
     );
 
     private final CheckInLogRepository checkInLogRepository;
-
-    @Value("${app.checkin.max-failures-per-minute:20}")
-    private int maxFailuresPerMinute;
+    private final OptionSetService optionSetService;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(Long checkerId, Long eventId, Long ticketId, CheckInResult result,
@@ -72,7 +73,13 @@ public class CheckInAuditService {
         LocalDateTime since = LocalDateTime.now().minusMinutes(1);
         long failures = checkInLogRepository.countByCheckerIdAndResultInAndCreatedAtAfter(
                 checkerId, BRUTE_FORCE_RESULTS, since);
-        return failures >= maxFailuresPerMinute;
+
+        OptionSetValueResponse optionSetResponse = optionSetService.getOptionSetValueByOptionSetCodeAndCode(
+                Constants.OptionSet.CheckIn.CODE,
+                Constants.OptionSet.CheckIn.MAX_FAILURES_PER_MINUTE
+        );
+
+        return failures >= DataUtils.configInt(optionSetResponse.getValue(), 20);
     }
 
     @Transactional(readOnly = true)
