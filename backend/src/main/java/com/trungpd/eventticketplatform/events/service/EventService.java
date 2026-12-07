@@ -227,9 +227,8 @@ public class EventService implements IEventService {
         response.setTicketTypes(ticketTypeRepository.findByEventId(id).stream()
                 .map(ticketTypeMapper::toResponse)
                 .toList());
-        response.setActivePromotions(getActivePromotions(id));
 
-        return enrichEventDetailResponse(response);
+        return sanitizePublicEventDetail(enrichEventDetailResponse(response));
     }
 
     @Transactional(readOnly = true)
@@ -781,6 +780,23 @@ public class EventService implements IEventService {
                 .map(eventPayoutInfoMapper::toResponse)
                 .ifPresent(response::setPayoutInfo);
 
+        return response;
+    }
+
+    /**
+     * Defense in depth for the unauthenticated event-detail endpoint. The public
+     * response must remain safe even if its controller loses the Public JsonView.
+     */
+    private EventDetailResponse sanitizePublicEventDetail(EventDetailResponse response) {
+        response.setThumbnailFileId(null);
+        response.setBannerFileId(null);
+        response.setOrganizerId(null);
+        response.setFeePolicyId(null);
+        response.setWardId(null);
+        response.setFeePolicySnapshot(null);
+        response.setActivePromotions(null);
+        response.setSettings(null);
+        response.setPayoutInfo(null);
         return response;
     }
 

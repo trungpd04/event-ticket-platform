@@ -21,14 +21,18 @@ public class EventDetailResponse {
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private String thumbnailUrl;
+    @JsonView(ResponseViews.Admin.class)
     private Long thumbnailFileId;
     private String bannerUrl;
+    @JsonView(ResponseViews.Admin.class)
     private Long bannerFileId;
     private EventStatus status;
+    @JsonView(ResponseViews.Admin.class)
     private Long organizerId;
     @JsonView(ResponseViews.Admin.class)
     private Long feePolicyId;
     private WardResponse ward;
+    @JsonView(ResponseViews.Admin.class)
     private Long wardId;
     private CategoryResponse category;
     private ProvinceResponse province;
@@ -37,6 +41,7 @@ public class EventDetailResponse {
     @JsonView(ResponseViews.Admin.class)
     private FeePolicySnapshotResponse feePolicySnapshot;
     private List<TicketTypeResponse> ticketTypes;
+    @JsonView(ResponseViews.Admin.class)
     private List<PromotionResponse> activePromotions;
     @JsonView(ResponseViews.Admin.class)
     private EventSettingResponse settings;
