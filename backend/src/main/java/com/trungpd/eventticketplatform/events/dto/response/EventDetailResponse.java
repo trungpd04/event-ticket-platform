@@ -38,7 +38,9 @@ public class EventDetailResponse {
     private FeePolicySnapshotResponse feePolicySnapshot;
     private List<TicketTypeResponse> ticketTypes;
     private List<PromotionResponse> activePromotions;
+    @JsonView(ResponseViews.Admin.class)
     private EventSettingResponse settings;
+    @JsonView(ResponseViews.Admin.class)
     private EventPayoutInfoResponse payoutInfo;
 
 }
