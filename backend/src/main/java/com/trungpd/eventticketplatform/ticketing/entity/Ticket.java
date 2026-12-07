@@ -35,4 +35,13 @@ public class Ticket extends BaseEntity {
     @Column(name = "qr_code", length = 1024)
     private String qrCode;
 
+    @Column(name = "scan_attempts")
+    private Integer scanAttempts = 0;
+
+    @Column(name = "first_scanned_at")
+    private LocalDateTime firstScannedAt;
+
+    @Column(name = "flagged")
+    private Boolean flagged = false;
+
 }
