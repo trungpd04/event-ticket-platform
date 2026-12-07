@@ -7,20 +7,23 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Row(
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.all(Radius.circular(12)),
-            ),
-            child: SizedBox(
-              width: 40,
-              height: 40,
-              child: Icon(Icons.confirmation_num_outlined, color: Colors.white),
-            ),
-          ),
-          SizedBox(width: 10),
-          Text('LetTicket', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 22)),
-        ],
-      );
+    children: [
+      DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.primary,
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(Icons.confirmation_num_outlined, color: Colors.white),
+        ),
+      ),
+      SizedBox(width: 10),
+      Text(
+        'LetTicket',
+        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 22),
+      ),
+    ],
+  );
 }
