@@ -22,11 +22,19 @@ class ScannerScreen extends StatefulWidget {
 }
 
 class _ScannerScreenState extends State<ScannerScreen> {
-  final controller = MobileScannerController();
+  static const sameCodePresenceWindow = Duration(milliseconds: 800);
+  static const requiredConsecutiveDetections = 2;
+
+  final controller = MobileScannerController(
+    formats: const [BarcodeFormat.qrCode],
+  );
   final manualCode = TextEditingController();
 
   bool busy = false;
-  String? lastScannedCode;
+  String? lastDetectedCode;
+  DateTime? lastDetectedAt;
+  int consecutiveDetectionCount = 0;
+  bool currentPresenceProcessed = false;
 
   @override
   void dispose() {
@@ -37,18 +45,15 @@ class _ScannerScreenState extends State<ScannerScreen> {
 
   Future<void> submit(String code) async {
     final normalizedCode = code.trim();
-    if (busy || normalizedCode.isEmpty || normalizedCode == lastScannedCode) {
+    if (busy || normalizedCode.isEmpty) {
       return;
     }
 
     setState(() {
       busy = true;
-      lastScannedCode = normalizedCode;
     });
 
     try {
-      await controller.stop();
-
       final response = await widget.apiClient.post(
         path: '/api/v1/check-in',
         body: {'qrCode': normalizedCode},
@@ -73,28 +78,43 @@ class _ScannerScreenState extends State<ScannerScreen> {
       }
     } finally {
       if (mounted) {
-        try {
-          await controller.start();
-        } catch (_) {
-          // Camera lifecycle can change while the result sheet is open.
+        if (lastDetectedCode == normalizedCode) {
+          lastDetectedAt = DateTime.now();
         }
-        if (mounted) {
-          setState(() {
-            busy = false;
-          });
-        }
+        setState(() {
+          busy = false;
+        });
       }
     }
   }
 
   void _handleDetection(BarcodeCapture capture) {
-    if (busy || capture.barcodes.isEmpty) return;
+    if (capture.barcodes.isEmpty) return;
 
     final value = capture.barcodes.first.rawValue;
+    if (value == null || value.isEmpty) return;
 
-    if (value != null && value.isNotEmpty) {
-      submit(value);
+    final now = DateTime.now();
+    final sameCodeStillInFrame = value == lastDetectedCode &&
+        lastDetectedAt != null &&
+        now.difference(lastDetectedAt!) < sameCodePresenceWindow;
+
+    if (!sameCodeStillInFrame) {
+      lastDetectedCode = value;
+      lastDetectedAt = now;
+      consecutiveDetectionCount = 1;
+      currentPresenceProcessed = false;
+      return;
     }
+
+    lastDetectedAt = now;
+    if (busy || currentPresenceProcessed) return;
+
+    consecutiveDetectionCount++;
+    if (consecutiveDetectionCount < requiredConsecutiveDetections) return;
+
+    currentPresenceProcessed = true;
+    submit(value);
   }
 
   Future<void> showResult(
