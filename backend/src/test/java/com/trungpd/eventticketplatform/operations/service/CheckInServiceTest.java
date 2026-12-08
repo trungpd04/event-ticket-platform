@@ -64,7 +64,6 @@ class CheckInServiceTest {
     @Mock private CheckInLogRepository checkInLogRepository;
     @Mock private IUserService userService;
     @Mock private PaginationMapper paginationMapper;
-    @Mock private IUserService userService;
 
     @InjectMocks
     private CheckInService checkInService;
@@ -140,7 +139,7 @@ class CheckInServiceTest {
         checker.setStatus(UserStatus.BANNED);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> checkInService.checkIn(CHECKER_ID, request));
+                () -> checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "mobile"));
 
         assertEquals("error.checker.inactive", ex.getMessageKey());
         verify(ticketQrService, never()).parseEventId(anyString());
