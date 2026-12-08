@@ -61,5 +61,14 @@ public final class Constants {
 
             private Payout() {}
         }
+
+        public static final class CheckIn {
+            public static final String CODE = "CHECKIN_CONFIG";
+            public static final String MAX_FAILURES_PER_MINUTE = "MAX_FAILURES_PER_MINUTE";
+            public static final String HOLD_DAYS = "HOLD_DAYS";
+            public static final int DEFAULT_HOLD_DAYS = 14;
+
+            private CheckIn() {}
+        }
     }
 }

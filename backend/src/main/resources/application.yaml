@@ -24,3 +24,6 @@ payment:
 app:
   scheduler:
     time-zone: ${APP_SCHEDULER_TIME_ZONE:Asia/Ho_Chi_Minh}
+  checkin:
+    # A checker that submits more invalid QR codes than this within one minute is throttled.
+    max-failures-per-minute: ${APP_CHECKIN_MAX_FAILURES_PER_MINUTE:20}

@@ -12,6 +12,10 @@ import com.trungpd.eventticketplatform.identity.entity.UserStatus;
 import com.trungpd.eventticketplatform.identity.service.IUserService;
 import com.trungpd.eventticketplatform.operations.dto.request.CheckInRequest;
 import com.trungpd.eventticketplatform.operations.dto.response.CheckInResponse;
+import com.trungpd.eventticketplatform.operations.enums.CheckInResult;
+import com.trungpd.eventticketplatform.common.mapper.PaginationMapper;
+import com.trungpd.eventticketplatform.identity.service.IUserService;
+import com.trungpd.eventticketplatform.operations.repository.CheckInLogRepository;
 import com.trungpd.eventticketplatform.ticketing.dto.TicketQrPayload;
 import com.trungpd.eventticketplatform.ticketing.entity.Ticket;
 import com.trungpd.eventticketplatform.ticketing.entity.TicketType;
@@ -55,6 +59,11 @@ class CheckInServiceTest {
     @Mock private EventRepository eventRepository;
     @Mock private EventCheckerRepository eventCheckerRepository;
     @Mock private TicketQrService ticketQrService;
+    @Mock private TicketCheckInService ticketCheckInService;
+    @Mock private CheckInAuditService checkInAuditService;
+    @Mock private CheckInLogRepository checkInLogRepository;
+    @Mock private IUserService userService;
+    @Mock private PaginationMapper paginationMapper;
     @Mock private IUserService userService;
 
     @InjectMocks
@@ -107,21 +116,23 @@ class CheckInServiceTest {
         when(ticketQrService.verify("dummy-jwt-token", event)).thenReturn(payload);
         when(eventCheckerRepository.existsByEventIdAndCheckerId(EVENT_ID, CHECKER_ID)).thenReturn(true);
         when(ticketRepository.findById(TICKET_ID)).thenReturn(Optional.of(ticket));
-        when(ticketRepository.markUsed(TICKET_ID)).thenReturn(1);
         when(ticketTypeRepository.findById(TICKET_TYPE_ID)).thenReturn(Optional.of(new TicketType()));
+        when(checkInAuditService.isRateLimited(CHECKER_ID)).thenReturn(false);
     }
 
     @Test
     void checkIn_shouldSucceed_whenQrValidAndTicketPaid() {
         stubValidFlow();
 
-        CheckInResponse response = checkInService.checkIn(CHECKER_ID, request);
+        CheckInResponse response = checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "junit");
 
         assertNotNull(response);
         assertEquals(TICKET_ID, response.getTicketId());
         assertEquals(EVENT_ID, response.getEventId());
         assertEquals(TicketStatus.USED, response.getStatus());
-        verify(ticketRepository).markUsed(TICKET_ID);
+        verify(ticketCheckInService).consume(TICKET_ID);
+        verify(checkInAuditService).record(eq(CHECKER_ID), eq(EVENT_ID), eq(TICKET_ID), eq(CheckInResult.SUCCESS),
+                anyString(), eq("127.0.0.1"), eq("junit"));
     }
 
     @Test
@@ -143,7 +154,7 @@ class CheckInServiceTest {
         when(ticketQrService.verify("dummy-jwt-token", event)).thenReturn(payload);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> checkInService.checkIn(CHECKER_ID, request));
+                () -> checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "junit"));
 
         assertEquals("error.checkin.event-not-ongoing", ex.getMessageKey());
         verify(eventCheckerRepository, never()).existsByEventIdAndCheckerId(any(), any());
@@ -157,7 +168,7 @@ class CheckInServiceTest {
         when(eventCheckerRepository.existsByEventIdAndCheckerId(EVENT_ID, CHECKER_ID)).thenReturn(false);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> checkInService.checkIn(CHECKER_ID, request));
+                () -> checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "junit"));
 
         assertEquals("error.checkin.not-assigned", ex.getMessageKey());
         verify(ticketRepository, never()).findById(any());
@@ -171,7 +182,7 @@ class CheckInServiceTest {
                 .thenThrow(new BusinessException("error.checkin.invalid-signature"));
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> checkInService.checkIn(CHECKER_ID, request));
+                () -> checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "junit"));
 
         assertEquals("error.checkin.invalid-signature", ex.getMessageKey());
     }
@@ -182,7 +193,7 @@ class CheckInServiceTest {
         when(ticketRepository.findById(TICKET_ID)).thenReturn(Optional.empty());
 
         assertThrows(NotFoundException.class,
-                () -> checkInService.checkIn(CHECKER_ID, request));
+                () -> checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "junit"));
     }
 
     @Test
@@ -192,7 +203,7 @@ class CheckInServiceTest {
         stubValidFlow();
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> checkInService.checkIn(CHECKER_ID, request));
+                () -> checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "junit"));
 
         assertEquals("error.checkin.ticket-event-mismatch", ex.getMessageKey());
     }
@@ -203,9 +214,12 @@ class CheckInServiceTest {
         stubValidFlow();
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> checkInService.checkIn(CHECKER_ID, request));
+                () -> checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "junit"));
 
         assertEquals("error.ticket.already-used", ex.getMessageKey());
+        verify(ticketCheckInService).registerSuspiciousScan(TICKET_ID);
+        verify(checkInAuditService).record(eq(CHECKER_ID), eq(EVENT_ID), eq(TICKET_ID),
+                eq(CheckInResult.DUPLICATE_SCAN), anyString(), anyString(), anyString());
     }
 
     @Test
@@ -214,19 +228,45 @@ class CheckInServiceTest {
         stubValidFlow();
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> checkInService.checkIn(CHECKER_ID, request));
+                () -> checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "junit"));
 
         assertEquals("error.ticket.not-paid", ex.getMessageKey());
     }
 
     @Test
-    void checkIn_shouldThrowAlreadyUsed_whenMarkUsedAffectedZeroRows() {
+    void checkIn_shouldThrowAlreadyUsed_whenTicketWasConsumedConcurrently() {
         stubValidFlow();
-        when(ticketRepository.markUsed(TICKET_ID)).thenReturn(0);
+        doThrow(new BusinessException("error.ticket.already-used"))
+                .when(ticketCheckInService).consume(TICKET_ID);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> checkInService.checkIn(CHECKER_ID, request));
+                () -> checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "junit"));
 
         assertEquals("error.ticket.already-used", ex.getMessageKey());
+    }
+
+    @Test
+    void checkIn_shouldThrow_whenTooManyInvalidScans() {
+        when(checkInAuditService.isRateLimited(CHECKER_ID)).thenReturn(true);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "junit"));
+
+        assertEquals("error.checkin.too-many-attempts", ex.getMessageKey());
+        verify(checkInAuditService).record(eq(CHECKER_ID), isNull(), isNull(), eq(CheckInResult.RATE_LIMITED),
+                anyString(), anyString(), anyString());
+        verifyNoInteractions(ticketQrService);
+    }
+
+    @Test
+    void checkIn_shouldThrow_whenTicketFlagged() {
+        ticket.setFlagged(true);
+        stubValidFlow();
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "junit"));
+
+        assertEquals("error.checkin.ticket-flagged", ex.getMessageKey());
+        verify(ticketCheckInService, never()).consume(any());
     }
 }

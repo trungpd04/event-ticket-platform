@@ -27,5 +27,7 @@ public interface IOptionSetService {
 
     OptionSetValueResponse updateOptionSetValue(String code, String valueCode, OptionSetValueRequest request);
 
+    OptionSetValueResponse getOptionSetValueByOptionSetCodeAndCode(String optionSetCode, String valueCode);
+
     OptionSet findByCode(String code);
 }
