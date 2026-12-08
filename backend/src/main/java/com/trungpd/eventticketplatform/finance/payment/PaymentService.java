@@ -2,6 +2,7 @@ package com.trungpd.eventticketplatform.finance.payment;
 
 import com.trungpd.eventticketplatform.common.exception.BusinessException;
 import com.trungpd.eventticketplatform.common.exception.NotFoundException;
+import com.trungpd.eventticketplatform.common.util.LocaleUtils;
 import com.trungpd.eventticketplatform.finance.payment.request.PaymentRequest;
 import com.trungpd.eventticketplatform.finance.payment.response.PaymentResponse;
 import com.trungpd.eventticketplatform.identity.entity.User;
@@ -51,6 +52,9 @@ public class PaymentService implements IPaymentService {
         }
 
         PaymentProvider provider = providerFactory.getProvider(providerType);
+
+        order.setLanguage(LocaleUtils.getLanguage());
+        orderRepository.save(order);
 
         PaymentResponse response = provider.createPaymentInstruction(
                 PaymentRequest.builder()

@@ -5,6 +5,8 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/services/api_client.dart';
 import '../../../core/utils/formatters.dart';
 
+enum ScanResultType { success, alreadyUsed, error }
+
 class ScannerScreen extends StatefulWidget {
   const ScannerScreen({
     super.key,
@@ -24,7 +26,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
   final manualCode = TextEditingController();
 
   bool busy = false;
-  bool handled = false;
+  String? lastScannedCode;
 
   @override
   void dispose() {
@@ -34,39 +36,59 @@ class _ScannerScreenState extends State<ScannerScreen> {
   }
 
   Future<void> submit(String code) async {
-    if (busy || code.trim().isEmpty) return;
+    final normalizedCode = code.trim();
+    if (busy || normalizedCode.isEmpty || normalizedCode == lastScannedCode) {
+      return;
+    }
 
     setState(() {
       busy = true;
-      handled = true;
+      lastScannedCode = normalizedCode;
     });
 
     try {
+      await controller.stop();
+
       final response = await widget.apiClient.post(
         path: '/api/v1/check-in',
-        body: {'qrCode': code.trim()},
+        body: {'qrCode': normalizedCode},
       );
 
       final item = response['data'] as Map<String, dynamic>;
       widget.onCheckedIn(item);
 
-      if (mounted) showResult(item, success: true);
+      if (mounted) {
+        await showResult(item, type: ScanResultType.success);
+      }
     } catch (error) {
       if (mounted) {
-        showResult({'message': readableError(error)}, success: false);
+        final alreadyUsed = error is ApiException &&
+            error.errorCode == 'error.ticket.already-used';
+        await showResult(
+          {'message': readableError(error)},
+          type: alreadyUsed
+              ? ScanResultType.alreadyUsed
+              : ScanResultType.error,
+        );
       }
     } finally {
       if (mounted) {
-        setState(() {
-          busy = false;
-          handled = false;
-        });
+        try {
+          await controller.start();
+        } catch (_) {
+          // Camera lifecycle can change while the result sheet is open.
+        }
+        if (mounted) {
+          setState(() {
+            busy = false;
+          });
+        }
       }
     }
   }
 
   void _handleDetection(BarcodeCapture capture) {
-    if (handled || capture.barcodes.isEmpty) return;
+    if (busy || capture.barcodes.isEmpty) return;
 
     final value = capture.barcodes.first.rawValue;
 
@@ -75,10 +97,18 @@ class _ScannerScreenState extends State<ScannerScreen> {
     }
   }
 
-  void showResult(Map<String, dynamic> item, {required bool success}) {
-    showModalBottomSheet<void>(
+  Future<void> showResult(
+    Map<String, dynamic> item, {
+    required ScanResultType type,
+  }) {
+    final success = type == ScanResultType.success;
+    final alreadyUsed = type == ScanResultType.alreadyUsed;
+
+    return showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surface,
+      isDismissible: false,
+      enableDrag: false,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(26),
@@ -91,13 +121,25 @@ class _ScannerScreenState extends State<ScannerScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              success ? Icons.check_circle : Icons.cancel,
-              color: success ? AppColors.success : AppColors.error,
+              success
+                  ? Icons.check_circle
+                  : alreadyUsed
+                      ? Icons.warning_amber_rounded
+                      : Icons.cancel,
+              color: success
+                  ? AppColors.success
+                  : alreadyUsed
+                      ? AppColors.warning
+                      : AppColors.error,
               size: 64,
             ),
             const SizedBox(height: 14),
             Text(
-              success ? 'Check-in thành công!' : 'Không thể check-in',
+              success
+                  ? 'Check-in thành công!'
+                  : alreadyUsed
+                      ? 'Vé đã được sử dụng'
+                      : 'Không thể check-in',
               style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),

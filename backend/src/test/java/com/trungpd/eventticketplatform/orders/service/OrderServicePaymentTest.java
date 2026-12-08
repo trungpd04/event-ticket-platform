@@ -47,6 +47,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -95,6 +96,7 @@ class OrderServicePaymentTest {
         pendingOrder.setCustomerId(USER_ID);
         pendingOrder.setEventId(EVENT_ID);
         pendingOrder.setOrderCode("RES-123456");
+        pendingOrder.setLanguage("vi");
         pendingOrder.setStatus(OrderStatus.PENDING_PAYMENT);
         pendingOrder.setTotalTicketAmount(200000L);
         pendingOrder.setFinalAmount(200000L);
@@ -102,6 +104,8 @@ class OrderServicePaymentTest {
 
         event = new Event();
         event.setId(EVENT_ID);
+        event.setTitle("Đêm nhạc mùa hè");
+        event.setStartTime(LocalDateTime.of(2027, 1, 15, 19, 30));
         event.setStatus(EventStatus.PUBLISHED);
         event.setSecretKey("event-secret-key");
         event.setEndTime(LocalDateTime.now().plusDays(1));
@@ -163,7 +167,14 @@ class OrderServicePaymentTest {
         assertNotNull(pendingOrder.getPaidAt());
 
         verify(ticketRepository).saveAll(anyList());
-        verify(emailService).sendTicketEmail(anyString(), anyString(), anyString());
+        verify(emailService).sendTicketEmail(
+                eq("customer@example.com"),
+                eq("Vé sự kiện: Đêm nhạc mùa hè - 19:30 15/01/2027 - RES-123456"),
+                org.mockito.ArgumentMatchers.argThat(content ->
+                        content.contains("Đêm nhạc mùa hè")
+                                && content.contains("19:30 15/01/2027")
+                                && content.contains("signed-qr-jwt"))
+        );
     }
 
     @Test

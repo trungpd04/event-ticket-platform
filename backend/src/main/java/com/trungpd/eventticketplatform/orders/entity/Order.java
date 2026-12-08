@@ -75,4 +75,7 @@ public class Order extends BaseEntity {
     @Column(name = "payment_transaction_id")
     private Long paymentTransactionId;
 
+    @Column(name = "language", nullable = false, length = 5)
+    private String language = "vi";
+
 }

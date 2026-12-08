@@ -10,6 +10,7 @@ import com.trungpd.eventticketplatform.events.repository.EventCheckerRepository;
 import com.trungpd.eventticketplatform.events.repository.EventRepository;
 import com.trungpd.eventticketplatform.identity.entity.Role;
 import com.trungpd.eventticketplatform.identity.entity.User;
+import com.trungpd.eventticketplatform.identity.entity.UserStatus;
 import com.trungpd.eventticketplatform.identity.service.IUserService;
 import com.trungpd.eventticketplatform.operations.dto.request.CheckInRequest;
 import com.trungpd.eventticketplatform.operations.dto.response.CheckInLogResponse;
@@ -54,9 +55,12 @@ public class CheckInService implements ICheckInService {
 
     @Override
     public CheckInResponse checkIn(Long checkerUserId, CheckInRequest request, String ipAddress, String userAgent) {
-        String token = request.getQrCode();
+        User checker = userService.findById(checkerUserId);
+        if (checker.getStatus() != UserStatus.ACTIVE) {
+            throw new BusinessException("error.checker.inactive");
+        }
 
-        // Brute-force protection: a checker hammering invalid codes is throttled before any parsing.
+        String token = request.getQrCode();
         if (checkInAuditService.isRateLimited(checkerUserId)) {
             checkInAuditService.record(checkerUserId, null, null, CheckInResult.RATE_LIMITED,
                     "too many invalid scans within 1 minute", ipAddress, userAgent);
@@ -65,48 +69,39 @@ public class CheckInService implements ICheckInService {
 
         Long eventId = null;
         Long ticketId = null;
+        boolean recordRejectedAttempt = true;
 
         try {
             eventId = ticketQrService.parseEventId(token);
-
             Event event = eventRepository.findById(eventId)
                     .orElseThrow(() -> new NotFoundException("error.event.not-found"));
-
             TicketQrPayload payload = ticketQrService.verify(token, event);
             ticketId = payload.ticketId();
 
             if (event.getStatus() != EventStatus.ONGOING) {
                 throw new BusinessException("error.checkin.event-not-ongoing");
             }
-
             if (!eventCheckerRepository.existsByEventIdAndCheckerId(eventId, checkerUserId)) {
                 throw new BusinessException("error.checkin.not-assigned");
             }
 
             Ticket ticket = ticketRepository.findById(ticketId)
                     .orElseThrow(() -> new NotFoundException("error.ticket.not-found"));
-
             validateTicketMatchesPayload(ticket, payload, eventId);
 
             if (ticket.getStatus() == TicketStatus.USED) {
-                // Ticket reuse: someone shared the QR (screenshot / resale). Record it and flag
-                // the ticket once the same code keeps showing up.
-                ticketCheckInService.registerSuspiciousScan(ticketId);
+                recordRejectedAttempt = ticketCheckInService.registerSuspiciousScan(ticketId);
                 throw new BusinessException("error.ticket.already-used");
             }
-
             if (ticket.getStatus() != TicketStatus.PAID) {
                 throw new BusinessException("error.ticket.not-paid");
             }
-
             if (Boolean.TRUE.equals(ticket.getFlagged())) {
                 throw new BusinessException("error.checkin.ticket-flagged");
             }
 
             ticketCheckInService.consume(ticketId);
-
             TicketType ticketType = ticketTypeRepository.findById(ticket.getTicketTypeId()).orElse(null);
-
             checkInAuditService.record(checkerUserId, eventId, ticketId, CheckInResult.SUCCESS,
                     "ticket " + ticketId + " checked in", ipAddress, userAgent);
 
@@ -123,8 +118,10 @@ public class CheckInService implements ICheckInService {
             if ("error.ticket.already-used".equals(e.getMessageKey()) && ticketId != null) {
                 detail = detail + "; " + checkInAuditService.describePreviousCheckIn(ticketId);
             }
-            checkInAuditService.record(checkerUserId, eventId, ticketId, mapResult(e.getMessageKey()),
-                    detail, ipAddress, userAgent);
+            if (recordRejectedAttempt) {
+                checkInAuditService.record(checkerUserId, eventId, ticketId, mapResult(e.getMessageKey()),
+                        detail, ipAddress, userAgent);
+            }
             log.warn("Check-in rejected for checker {} (event {}, ticket {}): {}",
                     checkerUserId, eventId, ticketId, e.getMessageKey());
             throw e;
@@ -137,14 +134,12 @@ public class CheckInService implements ICheckInService {
         User user = userService.findById(userId);
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(() -> new NotFoundException("error.event.not-found"));
-
         if (!user.getRoles().contains(Role.ADMIN) && !Objects.equals(event.getOrganizerId(), user.getId())) {
             throw new BusinessException("error.checkin.not-event-owner");
         }
 
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Direction.DESC, "createdAt"));
-
         Page<CheckInLog> logs;
         if (onlySuspicious) {
             Set<CheckInResult> suspicious = CheckInAuditService.SUSPICIOUS_RESULTS;
@@ -154,22 +149,15 @@ public class CheckInService implements ICheckInService {
         } else {
             logs = checkInLogRepository.findByEventId(eventId, pageable);
         }
-
         return paginationMapper.toPagedResponse(logs.map(this::toLogResponse));
     }
 
     private CheckInLogResponse toLogResponse(CheckInLog logEntry) {
         return CheckInLogResponse.builder()
-                .id(logEntry.getId())
-                .eventId(logEntry.getEventId())
-                .ticketId(logEntry.getTicketId())
-                .checkerId(logEntry.getCheckerId())
-                .result(logEntry.getResult())
-                .detail(logEntry.getDetail())
-                .ipAddress(logEntry.getIpAddress())
-                .userAgent(logEntry.getUserAgent())
-                .createdAt(logEntry.getCreatedAt())
-                .build();
+                .id(logEntry.getId()).eventId(logEntry.getEventId()).ticketId(logEntry.getTicketId())
+                .checkerId(logEntry.getCheckerId()).result(logEntry.getResult()).detail(logEntry.getDetail())
+                .ipAddress(logEntry.getIpAddress()).userAgent(logEntry.getUserAgent())
+                .createdAt(logEntry.getCreatedAt()).build();
     }
 
     private CheckInResult mapResult(String messageKey) {
@@ -183,8 +171,7 @@ public class CheckInService implements ICheckInService {
             case "error.ticket.not-found" -> CheckInResult.TICKET_NOT_FOUND;
             case "error.checkin.ticket-event-mismatch" -> CheckInResult.TICKET_MISMATCH;
             case "error.ticket.not-paid" -> CheckInResult.NOT_PAID;
-            case "error.ticket.already-used" -> CheckInResult.DUPLICATE_SCAN;
-            case "error.checkin.ticket-flagged" -> CheckInResult.DUPLICATE_SCAN;
+            case "error.ticket.already-used", "error.checkin.ticket-flagged" -> CheckInResult.DUPLICATE_SCAN;
             case "error.checkin.too-many-attempts" -> CheckInResult.RATE_LIMITED;
             default -> CheckInResult.ERROR;
         };

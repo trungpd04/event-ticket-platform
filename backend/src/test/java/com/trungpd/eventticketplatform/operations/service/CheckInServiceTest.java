@@ -9,7 +9,6 @@ import com.trungpd.eventticketplatform.events.repository.EventRepository;
 import com.trungpd.eventticketplatform.identity.entity.Role;
 import com.trungpd.eventticketplatform.identity.entity.User;
 import com.trungpd.eventticketplatform.identity.entity.UserStatus;
-import com.trungpd.eventticketplatform.identity.service.IUserService;
 import com.trungpd.eventticketplatform.operations.dto.request.CheckInRequest;
 import com.trungpd.eventticketplatform.operations.dto.response.CheckInResponse;
 import com.trungpd.eventticketplatform.operations.enums.CheckInResult;
@@ -211,6 +210,7 @@ class CheckInServiceTest {
     void checkIn_shouldThrow_whenTicketAlreadyUsed() {
         ticket.setStatus(TicketStatus.USED);
         stubValidFlow();
+        when(ticketCheckInService.registerSuspiciousScan(TICKET_ID)).thenReturn(true);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "junit"));
@@ -218,6 +218,22 @@ class CheckInServiceTest {
         assertEquals("error.ticket.already-used", ex.getMessageKey());
         verify(ticketCheckInService).registerSuspiciousScan(TICKET_ID);
         verify(checkInAuditService).record(eq(CHECKER_ID), eq(EVENT_ID), eq(TICKET_ID),
+                eq(CheckInResult.DUPLICATE_SCAN), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void checkIn_shouldRejectCameraBurstWithoutConsumingTicketAgain() {
+        ticket.setStatus(TicketStatus.USED);
+        stubValidFlow();
+        when(ticketCheckInService.registerSuspiciousScan(TICKET_ID)).thenReturn(false);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> checkInService.checkIn(CHECKER_ID, request, "127.0.0.1", "junit"));
+
+        assertEquals("error.ticket.already-used", ex.getMessageKey());
+        verify(ticketCheckInService).registerSuspiciousScan(TICKET_ID);
+        verify(ticketCheckInService, never()).consume(anyLong());
+        verify(checkInAuditService, never()).record(eq(CHECKER_ID), eq(EVENT_ID), eq(TICKET_ID),
                 eq(CheckInResult.DUPLICATE_SCAN), anyString(), anyString(), anyString());
     }
 

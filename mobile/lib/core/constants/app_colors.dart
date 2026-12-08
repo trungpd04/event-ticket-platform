@@ -8,5 +8,6 @@ abstract final class AppColors {
   static const surfaceRaised = Color(0xFF242424);
   static const muted = Color(0xFFB3B3B3);
   static const success = Color(0xFF4CAF50);
+  static const warning = Color(0xFFFFA726);
   static const error = Color(0xFFF44336);
 }

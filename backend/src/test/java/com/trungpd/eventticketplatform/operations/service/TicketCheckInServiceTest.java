@@ -12,6 +12,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -47,7 +48,7 @@ class TicketCheckInServiceTest {
     @Test
     void consume_shouldMarkTicketUsedAndRecordScan() {
         when(ticketRepository.markUsed(TICKET_ID)).thenReturn(1);
-        when(ticketRepository.findById(TICKET_ID)).thenReturn(Optional.of(ticket));
+        when(ticketRepository.findByIdForUpdate(TICKET_ID)).thenReturn(Optional.of(ticket));
 
         ticketCheckInService.consume(TICKET_ID);
 
@@ -74,9 +75,9 @@ class TicketCheckInServiceTest {
     @Test
     void registerSuspiciousScan_shouldFlagTicketAtThreshold() {
         ticket.setScanAttempts(2);
-        when(ticketRepository.findById(TICKET_ID)).thenReturn(Optional.of(ticket));
+        when(ticketRepository.findByIdForUpdate(TICKET_ID)).thenReturn(Optional.of(ticket));
 
-        ticketCheckInService.registerSuspiciousScan(TICKET_ID);
+        assertTrue(ticketCheckInService.registerSuspiciousScan(TICKET_ID));
 
         ArgumentCaptor<Ticket> captured = ArgumentCaptor.forClass(Ticket.class);
         verify(ticketRepository).save(captured.capture());
@@ -88,10 +89,22 @@ class TicketCheckInServiceTest {
 
     @Test
     void registerSuspiciousScan_shouldIgnoreUnknownTicket() {
-        when(ticketRepository.findById(TICKET_ID)).thenReturn(Optional.empty());
+        when(ticketRepository.findByIdForUpdate(TICKET_ID)).thenReturn(Optional.empty());
 
-        ticketCheckInService.registerSuspiciousScan(TICKET_ID);
+        assertFalse(ticketCheckInService.registerSuspiciousScan(TICKET_ID));
 
+        verify(ticketRepository, never()).save(any());
+    }
+
+    @Test
+    void registerSuspiciousScan_shouldIgnoreCameraBurstWithinFiveSeconds() {
+        ticket.setScanAttempts(1);
+        ticket.setLastScanAttemptAt(LocalDateTime.now().minusSeconds(2));
+        when(ticketRepository.findByIdForUpdate(TICKET_ID)).thenReturn(Optional.of(ticket));
+
+        assertFalse(ticketCheckInService.registerSuspiciousScan(TICKET_ID));
+
+        assertEquals(1, ticket.getScanAttempts());
         verify(ticketRepository, never()).save(any());
     }
 }
