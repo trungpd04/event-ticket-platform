@@ -5,9 +5,11 @@ import com.trungpd.eventticketplatform.finance.payment.PaymentProviderType;
 import com.trungpd.eventticketplatform.finance.payment.request.PaymentRequest;
 import com.trungpd.eventticketplatform.finance.payment.response.PaymentResponse;
 import com.trungpd.eventticketplatform.finance.payment.webhook.WebhookResult;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(prefix = "payment.mock", name = "enabled", havingValue = "true")
 public class MockPaymentProvider implements PaymentProvider {
 
     @Override

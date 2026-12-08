@@ -24,7 +24,6 @@ import {
   createPaymentInstruction,
   createOrder,
   getPaymentMethods,
-  mockPayOrder,
   validatePromotion
 } from 'features/booking/api/booking';
 import { Order, ReserveResponse } from 'features/booking/types';
@@ -159,18 +158,6 @@ export default function CheckoutPage() {
     if (!order) return;
     setPaying(true);
     try {
-      // MOCK is retained for local development. Real providers return an
-      // instruction (usually a QR code) and are confirmed asynchronously by
-      // the provider webhook, so the success page must poll payment-status.
-      if (selectedMethod.toUpperCase() === 'MOCK') {
-        const result = await mockPayOrder(order.id, {
-          paymentMethod: 'MOCK_VNPAY',
-          returnMessage: 'Pay Successfully'
-        });
-        navigate('/payment/success', { state: { order: { ...order, status: 'PAID', paidAt: result.paidAt }, mockPayment: result, event } });
-        return;
-      }
-
       const instruction = await createPaymentInstruction(order.id, selectedMethod || undefined);
       navigate('/payment/success', { state: { order, payment: instruction, event } });
     } catch {

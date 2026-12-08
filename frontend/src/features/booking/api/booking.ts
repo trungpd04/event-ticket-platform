@@ -4,8 +4,6 @@ import axios from 'utils/axios';
 // types
 import {
   CreateOrderRequest,
-  MockPayRequest,
-  MockPayResponse,
   Order,
   OrderTicket,
   PaymentInstruction,
@@ -47,11 +45,6 @@ export const getMyOrders = async (params?: { page?: number; size?: number; statu
 
 export const cancelOrder = async (orderId: number): Promise<void> => {
   await axios.post(`/api/v1/orders/${orderId}/cancel`);
-};
-
-export const mockPayOrder = async (orderId: number, payload: MockPayRequest): Promise<MockPayResponse> => {
-  const response = await axios.post(`/api/v1/orders/${orderId}/mock-pay`, payload);
-  return response.data as MockPayResponse;
 };
 
 export const createPaymentInstruction = async (orderId: number, provider?: string): Promise<PaymentInstruction> => {

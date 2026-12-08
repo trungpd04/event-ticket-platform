@@ -17,7 +17,7 @@ import { useIntl } from 'react-intl';
 
 // project-imports
 import { getOrder, getPaymentStatus } from 'features/booking/api/booking';
-import { MockPayResponse, Order, PaymentInstruction, PaymentStatus } from 'features/booking/types';
+import { Order, PaymentInstruction, PaymentStatus } from 'features/booking/types';
 import { EventDetail } from 'types/organizer';
 import { formatCurrency, formatDateTime } from 'utils/format';
 
@@ -27,7 +27,6 @@ import { Calendar1, Copy, Location, TickCircle, Ticket2, WalletMoney } from 'ico
 interface LocationState {
   order: Order;
   payment?: PaymentInstruction;
-  mockPayment?: MockPayResponse;
   event?: EventDetail;
 }
 
@@ -47,18 +46,16 @@ export default function PaymentSuccessPage() {
   const state = (location.state as LocationState) || {};
   const [order, setOrder] = useState<Order | null>(state.order || null);
   const [status, setStatus] = useState<PaymentStatus | null>(
-    state.mockPayment
-      ? { orderId: state.mockPayment.orderId, status: 'PAID', paidAt: state.mockPayment.paidAt }
-      : state.order
-        ? {
-            orderId: state.order.id,
-            status: state.order.status,
-            paidAt: state.order.paidAt,
-            expiresAt: state.order.expiredAt,
-            secondsRemaining: getRemainingSeconds(state.order.expiredAt),
-            canPay: state.order.status === 'PENDING_PAYMENT'
-          }
-        : null
+    state.order
+      ? {
+          orderId: state.order.id,
+          status: state.order.status,
+          paidAt: state.order.paidAt,
+          expiresAt: state.order.expiredAt,
+          secondsRemaining: getRemainingSeconds(state.order.expiredAt),
+          canPay: state.order.status === 'PENDING_PAYMENT'
+        }
+      : null
   );
   const [pollCount, setPollCount] = useState(0);
   const [pollError, setPollError] = useState(false);
@@ -71,7 +68,7 @@ export default function PaymentSuccessPage() {
   const remainingSeconds = status?.secondsRemaining ?? getRemainingSeconds(expiresAt);
 
   useEffect(() => {
-    if (!order || state.mockPayment || isTerminal) return;
+    if (!order || isTerminal) return;
 
     let cancelled = false;
     const remainingMilliseconds = expiresAt ? new Date(expiresAt).getTime() - Date.now() : undefined;
@@ -104,7 +101,7 @@ export default function PaymentSuccessPage() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [order, state.mockPayment, isTerminal, pollCount, pollInterval, expiresAt]);
+  }, [order, isTerminal, pollCount, pollInterval, expiresAt]);
 
   const title = useMemo(() => {
     if (isPaid) return intl.formatMessage({ id: 'paymentSuccess.title', defaultMessage: 'Payment successful!' });

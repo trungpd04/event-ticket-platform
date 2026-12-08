@@ -9,5 +9,5 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "payment")
 public class PaymentProviderProperties {
 
-    private PaymentProviderType provider = PaymentProviderType.MOCK;
+    private PaymentProviderType provider = PaymentProviderType.SEPAY;
 }
