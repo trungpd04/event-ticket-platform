@@ -25,6 +25,7 @@ import com.trungpd.eventticketplatform.orders.repository.OrderRepository;
 import com.trungpd.eventticketplatform.ticketing.entity.Ticket;
 import com.trungpd.eventticketplatform.ticketing.repository.TicketRepository;
 import com.trungpd.eventticketplatform.ticketing.service.TicketQrService;
+import com.trungpd.eventticketplatform.ticketing.service.TicketEmailTemplate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -224,22 +225,12 @@ public class SePayPaymentProvider implements PaymentProvider {
             User user = userService.findById(order.getCustomerId());
             emailService.sendTicketEmail(
                     user.getEmail(),
-                    "Your event tickets - " + order.getOrderCode(),
-                    buildEmailBody(order, tickets)
+                    TicketEmailTemplate.subject(order, event),
+                    TicketEmailTemplate.body(order, event, tickets)
             );
         } catch (Exception e) {
             log.error("Failed to send ticket email for order {}", order.getId(), e);
         }
-    }
-
-    private String buildEmailBody(Order order, List<Ticket> tickets) {
-        StringBuilder body = new StringBuilder("Ticket details\n\n");
-        tickets.forEach(ticket -> body.append("Ticket #")
-                .append(ticket.getId())
-                .append("\nQR Code: ")
-                .append(ticket.getQrCode())
-                .append("\n\n"));
-        return body.toString();
     }
 
     private String generatePaymentCode() {

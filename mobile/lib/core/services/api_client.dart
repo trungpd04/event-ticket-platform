@@ -8,10 +8,11 @@ import '../config/app_config.dart';
 import 'auth_service.dart';
 
 class ApiException implements Exception {
-  const ApiException(this.message, {this.statusCode});
+  const ApiException(this.message, {this.statusCode, this.errorCode});
 
   final String message;
   final int? statusCode;
+  final String? errorCode;
 
   @override
   String toString() => message;
@@ -93,11 +94,15 @@ class ApiClient {
         throw ApiException(
           decoded['message']?.toString() ?? 'Không thể thực hiện yêu cầu.',
           statusCode: response.statusCode,
+          errorCode: decoded['errorCode']?.toString(),
         );
       }
       return decoded;
     } on AuthException catch (error) {
-      throw ApiException(error.message, statusCode: error.statusCode);
+      throw ApiException(
+        error.message,
+        statusCode: error.statusCode,
+      );
     } on ApiException {
       rethrow;
     } on TimeoutException {

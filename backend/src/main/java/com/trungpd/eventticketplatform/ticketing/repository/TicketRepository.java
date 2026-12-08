@@ -1,7 +1,9 @@
 package com.trungpd.eventticketplatform.ticketing.repository;
 
 import com.trungpd.eventticketplatform.ticketing.entity.Ticket;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -51,6 +53,10 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     int releaseTicketsByOrderDetailId(@Param("orderDetailId") Long orderDetailId);
 
     Optional<Ticket> findByIdAndEventId(Long id, Long eventId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Ticket t WHERE t.id = :id")
+    Optional<Ticket> findByIdForUpdate(@Param("id") Long id);
 
     long countByTicketTypeIdAndStatus(Long ticketTypeId, com.trungpd.eventticketplatform.ticketing.enums.TicketStatus status);
 

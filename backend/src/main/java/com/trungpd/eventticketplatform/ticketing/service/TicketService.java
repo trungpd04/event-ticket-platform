@@ -4,6 +4,7 @@ import com.trungpd.eventticketplatform.common.constant.Constants;
 import com.trungpd.eventticketplatform.common.exception.BusinessException;
 import com.trungpd.eventticketplatform.common.exception.NotFoundException;
 import com.trungpd.eventticketplatform.common.util.DataUtils;
+import com.trungpd.eventticketplatform.common.util.LocaleUtils;
 import com.trungpd.eventticketplatform.events.entity.Event;
 import com.trungpd.eventticketplatform.events.entity.EventStatus;
 import com.trungpd.eventticketplatform.events.entity.OptionSetValue;
@@ -100,6 +101,7 @@ public class TicketService implements ITicketService {
         order.setCustomerId(user.getId());
         order.setEventId(event.getId());
         order.setOrderCode(orderCode);
+        order.setLanguage(LocaleUtils.getLanguage());
         order.setStatus(OrderStatus.PENDING_PAYMENT);
         order.setExpiredAt(reservedUntil);
         order = orderRepository.save(order);

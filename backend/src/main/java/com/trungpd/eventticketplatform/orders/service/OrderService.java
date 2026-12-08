@@ -29,6 +29,7 @@ import com.trungpd.eventticketplatform.ticketing.enums.TicketStatus;
 import com.trungpd.eventticketplatform.ticketing.repository.TicketRepository;
 import com.trungpd.eventticketplatform.ticketing.repository.TicketTypeRepository;
 import com.trungpd.eventticketplatform.ticketing.service.TicketQrService;
+import com.trungpd.eventticketplatform.ticketing.service.TicketEmailTemplate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -119,8 +120,8 @@ public class OrderService implements IOrderService {
             }
         }
 
-        emailService.sendTicketEmail(user.getEmail(), "Your event tickets - " + order.getOrderCode(),
-                buildEmailBody(order, tickets));
+        emailService.sendTicketEmail(user.getEmail(), TicketEmailTemplate.subject(order, event),
+                TicketEmailTemplate.body(order, event, tickets));
 
         return MockPaymentResponse.builder()
                 .orderId(order.getId())
@@ -386,13 +387,4 @@ public class OrderService implements IOrderService {
                 .build();
     }
 
-    private String buildEmailBody(Order order, List<Ticket> tickets) {
-        StringBuilder body = new StringBuilder("Ticket details\n\n");
-        tickets.forEach(ticket -> body.append("Ticket #")
-                .append(ticket.getId())
-                .append("\nQR Code: ")
-                .append(ticket.getQrCode())
-                .append("\n\n"));
-        return body.toString();
-    }
 }

@@ -50,6 +50,7 @@ class CheckInServiceTest {
     @Mock private EventRepository eventRepository;
     @Mock private EventCheckerRepository eventCheckerRepository;
     @Mock private TicketQrService ticketQrService;
+    @Mock private TicketCheckInService ticketCheckInService;
 
     @InjectMocks
     private CheckInService checkInService;
@@ -94,7 +95,6 @@ class CheckInServiceTest {
         when(ticketQrService.verify("dummy-jwt-token", event)).thenReturn(payload);
         when(eventCheckerRepository.existsByEventIdAndCheckerId(EVENT_ID, CHECKER_ID)).thenReturn(true);
         when(ticketRepository.findById(TICKET_ID)).thenReturn(Optional.of(ticket));
-        when(ticketRepository.markUsed(TICKET_ID)).thenReturn(1);
         when(ticketTypeRepository.findById(TICKET_TYPE_ID)).thenReturn(Optional.of(new TicketType()));
     }
 
@@ -108,7 +108,7 @@ class CheckInServiceTest {
         assertEquals(TICKET_ID, response.getTicketId());
         assertEquals(EVENT_ID, response.getEventId());
         assertEquals(TicketStatus.USED, response.getStatus());
-        verify(ticketRepository).markUsed(TICKET_ID);
+        verify(ticketCheckInService).consume(TICKET_ID);
     }
 
     @Test
@@ -177,11 +177,26 @@ class CheckInServiceTest {
     void checkIn_shouldThrow_whenTicketAlreadyUsed() {
         ticket.setStatus(TicketStatus.USED);
         stubValidFlow();
+        when(ticketCheckInService.registerSuspiciousScan(TICKET_ID)).thenReturn(true);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> checkInService.checkIn(CHECKER_ID, request));
 
         assertEquals("error.ticket.already-used", ex.getMessageKey());
+    }
+
+    @Test
+    void checkIn_shouldRejectCameraBurstWithoutConsumingTicketAgain() {
+        ticket.setStatus(TicketStatus.USED);
+        stubValidFlow();
+        when(ticketCheckInService.registerSuspiciousScan(TICKET_ID)).thenReturn(false);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> checkInService.checkIn(CHECKER_ID, request));
+
+        assertEquals("error.ticket.already-used", ex.getMessageKey());
+        verify(ticketCheckInService).registerSuspiciousScan(TICKET_ID);
+        verify(ticketCheckInService, never()).consume(anyLong());
     }
 
     @Test
@@ -196,9 +211,10 @@ class CheckInServiceTest {
     }
 
     @Test
-    void checkIn_shouldThrowAlreadyUsed_whenMarkUsedAffectedZeroRows() {
+    void checkIn_shouldThrowAlreadyUsed_whenTicketWasConsumedConcurrently() {
         stubValidFlow();
-        when(ticketRepository.markUsed(TICKET_ID)).thenReturn(0);
+        doThrow(new BusinessException("error.ticket.already-used"))
+                .when(ticketCheckInService).consume(TICKET_ID);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> checkInService.checkIn(CHECKER_ID, request));

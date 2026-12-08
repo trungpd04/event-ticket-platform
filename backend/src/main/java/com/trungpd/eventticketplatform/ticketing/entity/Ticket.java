@@ -41,6 +41,9 @@ public class Ticket extends BaseEntity {
     @Column(name = "first_scanned_at")
     private LocalDateTime firstScannedAt;
 
+    @Column(name = "last_scan_attempt_at")
+    private LocalDateTime lastScanAttemptAt;
+
     @Column(name = "flagged")
     private Boolean flagged = false;
 

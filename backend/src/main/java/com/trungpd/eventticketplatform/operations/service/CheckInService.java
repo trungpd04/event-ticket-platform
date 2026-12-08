@@ -17,7 +17,6 @@ import com.trungpd.eventticketplatform.ticketing.repository.TicketTypeRepository
 import com.trungpd.eventticketplatform.ticketing.service.TicketQrService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -31,12 +30,11 @@ public class CheckInService implements ICheckInService {
     private final EventRepository eventRepository;
     private final EventCheckerRepository eventCheckerRepository;
     private final TicketQrService ticketQrService;
+    private final TicketCheckInService ticketCheckInService;
 
     @Override
-    @Transactional
     public CheckInResponse checkIn(Long checkerUserId, CheckInRequest request) {
         String token = request.getQrCode();
-
         Long eventId = ticketQrService.parseEventId(token);
 
         Event event = eventRepository.findById(eventId)
@@ -58,6 +56,7 @@ public class CheckInService implements ICheckInService {
         validateTicketMatchesPayload(ticket, payload, eventId);
 
         if (ticket.getStatus() == TicketStatus.USED) {
+            ticketCheckInService.registerSuspiciousScan(ticket.getId());
             throw new BusinessException("error.ticket.already-used");
         }
 
@@ -65,15 +64,14 @@ public class CheckInService implements ICheckInService {
             throw new BusinessException("error.ticket.not-paid");
         }
 
-        int updated = ticketRepository.markUsed(ticket.getId());
-        if (updated == 0) {
-            throw new BusinessException("error.ticket.already-used");
+        if (Boolean.TRUE.equals(ticket.getFlagged())) {
+            throw new BusinessException("error.checkin.ticket-flagged");
         }
 
+        ticketCheckInService.consume(ticket.getId());
         ticket.setStatus(TicketStatus.USED);
 
-        TicketType ticketType = ticketTypeRepository.findById(ticket.getTicketTypeId())
-                .orElse(null);
+        TicketType ticketType = ticketTypeRepository.findById(ticket.getTicketTypeId()).orElse(null);
 
         return CheckInResponse.builder()
                 .ticketId(ticket.getId())

@@ -26,8 +26,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException ex) {
         String message = messageUtil.getMessage(ex.getMessageKey(), ex.getArgs());
         log.warn("Business exception: {}", message, ex);
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(ApiResponse.error(message));
+        HttpStatus status = "error.ticket.already-used".equals(ex.getMessageKey())
+                ? HttpStatus.CONFLICT
+                : HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(status)
+                .body(ApiResponse.error(message, ex.getMessageKey()));
     }
 
     @ExceptionHandler(NotFoundException.class)
