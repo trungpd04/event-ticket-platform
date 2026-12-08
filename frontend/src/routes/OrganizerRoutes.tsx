@@ -13,6 +13,8 @@ const EditEventPage = Loadable(lazy(() => import('features/organizer/pages/EditE
 const OrganizerEventsPage = Loadable(lazy(() => import('features/organizer/pages/OrganizerEventsPage')));
 const OrganizerEventDetailPage = Loadable(lazy(() => import('features/organizer/pages/OrganizerEventDetailPage')));
 const OrganizerFinancePage = Loadable(lazy(() => import('features/organizer/pages/OrganizerFinancePage')));
+const OrganizerCheckerManagementPage = Loadable(lazy(() => import('features/organizer/pages/OrganizerCheckerManagementPage')));
+const OrganizerEventCheckersPage = Loadable(lazy(() => import('features/organizer/pages/OrganizerEventCheckersPage')));
 
 // ==============================|| ORGANIZER ROUTES ||============================== //
 
@@ -47,8 +49,16 @@ const OrganizerRoutes = {
       element: <EditEventPage />
     },
     {
+      path: 'events/:eventId/checkers',
+      element: <OrganizerEventCheckersPage />
+    },
+    {
       path: 'finance',
       element: <OrganizerFinancePage />
+    },
+    {
+      path: 'checkers',
+      element: <OrganizerCheckerManagementPage />
     }
   ]
 };

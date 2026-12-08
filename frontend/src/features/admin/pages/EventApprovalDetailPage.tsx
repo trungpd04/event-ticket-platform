@@ -134,8 +134,7 @@ export default function EventApprovalDetailPage() {
               <strong>{intl.formatMessage({ id: 'admin.events.location' })}:</strong> {event.location}
             </Typography>
             <Typography>
-              <strong>{intl.formatMessage({ id: 'admin.events.startTime' })}:</strong>{' '}
-              {formatDateTime(event.startTime, intl.locale)}
+              <strong>{intl.formatMessage({ id: 'admin.events.startTime' })}:</strong> {formatDateTime(event.startTime, intl.locale)}
             </Typography>
             <Typography>
               <strong>{intl.formatMessage({ id: 'admin.events.endTime' })}:</strong> {formatDateTime(event.endTime, intl.locale)}
@@ -176,9 +175,7 @@ export default function EventApprovalDetailPage() {
                   {url ? (
                     <Box component="img" src={url} alt={label} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   ) : (
-                    <Typography color="secondary.800">
-                      {intl.formatMessage({ id: 'admin.events.imageUnavailable' })}
-                    </Typography>
+                    <Typography color="secondary.800">{intl.formatMessage({ id: 'admin.events.imageUnavailable' })}</Typography>
                   )}
                 </Box>
               </Grid>

@@ -1,5 +1,5 @@
 // assets
-import { CalendarTick, MoneySend, Ticket2 } from 'iconsax-reactjs';
+import { CalendarTick, MoneySend, Profile2User, Ticket2 } from 'iconsax-reactjs';
 
 // type
 import { NavItemType } from 'types/menu';
@@ -35,6 +35,14 @@ const organizer: NavItemType = {
       url: '/organizer/finance',
       end: true,
       icon: MoneySend
+    },
+    {
+      id: 'organizer-checkers',
+      title: 'organizer.checkers.title',
+      type: 'item',
+      url: '/organizer/checkers',
+      end: true,
+      icon: Profile2User
     }
   ]
 };

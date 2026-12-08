@@ -34,6 +34,9 @@ public class User extends BaseEntity {
     @Column(name = "phone")
     private String phone;
 
+    @Column(name = "managed_by_organizer_id")
+    private Long managedByOrganizerId;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
     @Enumerated(EnumType.STRING)

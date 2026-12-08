@@ -87,24 +87,6 @@ export interface UpdateEventFeePolicyPayload {
   feePolicyId: number;
 }
 
-export type UserStatus = 'ACTIVE' | 'BANNED';
-
-export interface Checker {
-  id: number;
-  email: string;
-  fullName: string;
-  phone?: string;
-  roles: string[];
-  status: UserStatus;
-}
-
-export interface CreateCheckerPayload {
-  email: string;
-  password: string;
-  fullName: string;
-  phone?: string;
-}
-
 export type EventUpdateRequestStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
 
 export interface EventUpdateRequestPayload {

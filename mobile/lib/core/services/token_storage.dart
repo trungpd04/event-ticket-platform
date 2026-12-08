@@ -24,9 +24,12 @@ class TokenStorage implements TokenStore {
 
   @override
   Future<TokenPair?> read() async {
-    final values = await _storage.readAll();
-    final accessToken = values[_accessTokenKey];
-    final refreshToken = values[_refreshTokenKey];
+    final values = await Future.wait([
+      _storage.read(key: _accessTokenKey),
+      _storage.read(key: _refreshTokenKey),
+    ]);
+    final accessToken = values[0];
+    final refreshToken = values[1];
     if (accessToken == null || refreshToken == null) return null;
     return TokenPair(accessToken: accessToken, refreshToken: refreshToken);
   }
@@ -40,5 +43,10 @@ class TokenStorage implements TokenStore {
   }
 
   @override
-  Future<void> clear() => _storage.deleteAll();
+  Future<void> clear() async {
+    await Future.wait([
+      _storage.delete(key: _accessTokenKey),
+      _storage.delete(key: _refreshTokenKey),
+    ]);
+  }
 }

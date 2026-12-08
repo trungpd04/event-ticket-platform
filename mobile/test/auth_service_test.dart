@@ -15,6 +15,7 @@ void main() {
         tokenStorage: storage,
         httpClient: MockClient((request) async {
           expect(request.url.path, '/api/v1/auth/login');
+          expect(request.headers['X-Token-Transport'], 'body');
           return _response({
             'success': true,
             'data': {
@@ -70,21 +71,31 @@ void main() {
       () async {
         final expired = _tokens(roles: ['CHECKER'], accessExpiresIn: -60);
         final refreshed = _tokens(roles: ['CHECKER']);
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        final rotatedRefreshToken = _jwt({
+          'roles': <String>[],
+          'exp': now + 604800,
+          'jti': 'rotated-refresh-token',
+        });
         final storage = MemoryTokenStore()..tokens = expired;
         final service = AuthService(
           tokenStorage: storage,
           httpClient: MockClient((request) async {
             expect(request.url.path, '/api/v1/auth/refresh');
+            expect(request.headers['X-Token-Transport'], 'body');
             return _response({
               'success': true,
-              'data': {'accessToken': refreshed.accessToken},
+              'data': {
+                'accessToken': refreshed.accessToken,
+                'refreshToken': rotatedRefreshToken,
+              },
             });
           }),
         );
 
         expect(await service.restoreSession(), isTrue);
         expect(service.session?.accessToken, refreshed.accessToken);
-        expect(storage.tokens?.refreshToken, expired.refreshToken);
+        expect(storage.tokens?.refreshToken, rotatedRefreshToken);
       },
     );
 
@@ -105,6 +116,27 @@ void main() {
       expect(storage.tokens, isNull);
       expect(service.isAuthenticated, isFalse);
     });
+
+    test(
+      'keeps a valid refresh token after a temporary server error',
+      () async {
+        final expired = _tokens(roles: ['CHECKER'], accessExpiresIn: -60);
+        final storage = MemoryTokenStore()..tokens = expired;
+        final service = AuthService(
+          tokenStorage: storage,
+          httpClient: MockClient(
+            (_) async => _response({
+              'success': false,
+              'message': 'Service unavailable',
+            }, statusCode: 503),
+          ),
+        );
+
+        expect(await service.restoreSession(), isTrue);
+        expect(storage.tokens?.refreshToken, expired.refreshToken);
+        expect(service.isAuthenticated, isTrue);
+      },
+    );
   });
 }
 
@@ -131,7 +163,9 @@ TokenPair _tokens({required List<String> roles, int accessExpiresIn = 900}) {
 
 String _jwt(Map<String, dynamic> claims) {
   final header = base64Url.encode(utf8.encode(jsonEncode({'alg': 'HS256'})));
-  final payload = base64Url.encode(utf8.encode(jsonEncode(claims)));
+  final payload = base64Url.encode(
+    utf8.encode(jsonEncode({'sub': '1', ...claims})),
+  );
   return '$header.$payload.signature';
 }
 

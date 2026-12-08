@@ -51,6 +51,7 @@ public class CheckInService implements ICheckInService {
     private final CheckInLogRepository checkInLogRepository;
     private final IUserService userService;
     private final PaginationMapper paginationMapper;
+    private final IUserService userService;
 
     @Override
     public CheckInResponse checkIn(Long checkerUserId, CheckInRequest request, String ipAddress, String userAgent) {

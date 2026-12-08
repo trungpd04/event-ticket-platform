@@ -8,11 +8,11 @@ import java.util.List;
 
 public interface IEventCheckerService {
 
-    EventCheckerResponse assignChecker(Long eventId, AssignCheckerRequest request);
+    EventCheckerResponse assignChecker(Long organizerId, Long eventId, AssignCheckerRequest request);
 
-    void removeChecker(Long eventId, Long checkerId);
+    void removeChecker(Long organizerId, Long eventId, Long checkerId);
 
-    List<EventCheckerResponse> findCheckersByEvent(Long eventId);
+    List<EventCheckerResponse> findCheckersByEvent(Long organizerId, Long eventId);
 
     List<EventResponse> findAssignedEvents(Long checkerId);
 }

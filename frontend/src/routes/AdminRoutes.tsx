@@ -13,7 +13,6 @@ import EventUpdateRequestApprovalPage from 'features/admin/pages/EventUpdateRequ
 import EventUpdateRequestApprovalDetailPage from 'features/admin/pages/EventUpdateRequestApprovalDetailPage';
 import CategoryManagementPage from 'features/admin/pages/CategoryManagementPage';
 import FeePolicyManagementPage from 'features/admin/pages/FeePolicyManagementPage';
-import CheckerManagementPage from 'features/admin/pages/CheckerManagementPage';
 import AdminPayoutPage from 'features/admin/pages/AdminPayoutPage';
 
 // ==============================|| ADMIN ROUTES ||============================== //
@@ -59,10 +58,6 @@ const AdminRoutes = {
     {
       path: 'fee-policies',
       element: <FeePolicyManagementPage />
-    },
-    {
-      path: 'checkers',
-      element: <CheckerManagementPage />
     },
     {
       path: 'payouts',

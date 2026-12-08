@@ -8,9 +8,9 @@ import java.util.List;
 
 public interface ICheckerManagementService {
 
-    List<UserResponse> findAllCheckers();
+    List<UserResponse> findAllCheckers(Long organizerId);
 
-    UserResponse createChecker(CreateCheckerRequest request);
+    UserResponse createChecker(Long organizerId, CreateCheckerRequest request);
 
-    UserResponse updateStatus(Long checkerId, UpdateCheckerStatusRequest request);
+    UserResponse updateStatus(Long organizerId, Long checkerId, UpdateCheckerStatusRequest request);
 }

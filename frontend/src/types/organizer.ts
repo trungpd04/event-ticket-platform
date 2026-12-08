@@ -120,6 +120,33 @@ export interface PublishedEventUpdatePayload {
   payoutInfo: BankAccount;
 }
 
+export type UserStatus = 'ACTIVE' | 'BANNED';
+
+export interface Checker {
+  id: number;
+  email: string;
+  fullName: string;
+  phone?: string;
+  roles: string[];
+  status: UserStatus;
+}
+
+export interface CreateCheckerPayload {
+  email: string;
+  password: string;
+  fullName: string;
+  phone?: string;
+}
+
+export interface EventCheckerAssignment {
+  id: number;
+  eventId: number;
+  checkerId: number;
+  checkerEmail: string;
+  checkerFullName: string;
+  createdAt: string;
+}
+
 export interface EventWizardState {
   event: CreateEventPayload;
   ticketTypes: TicketType[];

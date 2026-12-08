@@ -13,6 +13,7 @@ class AuthSession {
   AuthSession._({
     required this.accessToken,
     required this.refreshToken,
+    required this.userId,
     required this.roles,
     required this.accessTokenExpiresAt,
     required this.refreshTokenExpiresAt,
@@ -20,6 +21,7 @@ class AuthSession {
 
   final String accessToken;
   final String refreshToken;
+  final String userId;
   final Set<String> roles;
   final DateTime accessTokenExpiresAt;
   final DateTime refreshTokenExpiresAt;
@@ -40,6 +42,13 @@ class AuthSession {
   }) {
     final accessClaims = _decodeClaims(accessToken);
     final refreshClaims = _decodeClaims(refreshToken);
+    final accessSubject = _readSubject(accessClaims);
+    final refreshSubject = _readSubject(refreshClaims);
+    if (accessSubject != refreshSubject) {
+      throw const InvalidTokenException(
+        'Access token và refresh token không cùng một phiên.',
+      );
+    }
     final rolesValue = accessClaims['roles'];
     final roles = rolesValue is List
         ? rolesValue.map((role) => role.toString().toUpperCase()).toSet()
@@ -48,6 +57,7 @@ class AuthSession {
     return AuthSession._(
       accessToken: accessToken,
       refreshToken: refreshToken,
+      userId: accessSubject,
       roles: roles,
       accessTokenExpiresAt: _readExpiry(accessClaims),
       refreshTokenExpiresAt: _readExpiry(refreshClaims),
@@ -77,5 +87,13 @@ class AuthSession {
       throw const InvalidTokenException('Token không có thời hạn hợp lệ.');
     }
     return DateTime.fromMillisecondsSinceEpoch(expiry.toInt() * 1000);
+  }
+
+  static String _readSubject(Map<String, dynamic> claims) {
+    final subject = claims['sub']?.toString().trim();
+    if (subject == null || subject.isEmpty) {
+      throw const InvalidTokenException('Token không có người dùng hợp lệ.');
+    }
+    return subject;
   }
 }

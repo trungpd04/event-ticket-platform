@@ -28,16 +28,16 @@ public class CheckerManagementService implements ICheckerManagementService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<UserResponse> findAllCheckers() {
-        return userRepository.findAllByRole(Role.CHECKER).stream()
+    public List<UserResponse> findAllCheckers(Long organizerId) {
+        return userRepository.findAllByRoleAndManagedByOrganizerId(Role.CHECKER, organizerId).stream()
                 .map(userMapper::toResponse)
                 .toList();
     }
 
     @Override
     @Transactional
-    public UserResponse createChecker(CreateCheckerRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
+    public UserResponse createChecker(Long organizerId, CreateCheckerRequest request) {
+        if (userRepository.existsByEmailIgnoreCase(request.getEmail())) {
             throw new BusinessException("error.user.email-exists");
         }
 
@@ -46,6 +46,7 @@ public class CheckerManagementService implements ICheckerManagementService {
         checker.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         checker.setFullName(request.getFullName());
         checker.setPhone(request.getPhone());
+        checker.setManagedByOrganizerId(organizerId);
         checker.setRoles(Set.of(Role.CHECKER));
         checker.setStatus(UserStatus.ACTIVE);
 
@@ -54,8 +55,8 @@ public class CheckerManagementService implements ICheckerManagementService {
 
     @Override
     @Transactional
-    public UserResponse updateStatus(Long checkerId, UpdateCheckerStatusRequest request) {
-        User checker = userRepository.findById(checkerId)
+    public UserResponse updateStatus(Long organizerId, Long checkerId, UpdateCheckerStatusRequest request) {
+        User checker = userRepository.findByIdAndManagedByOrganizerId(checkerId, organizerId)
                 .orElseThrow(() -> new NotFoundException("error.checker.not-found"));
 
         if (checker.getRoles() == null || !checker.getRoles().contains(Role.CHECKER)) {

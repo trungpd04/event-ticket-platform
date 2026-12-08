@@ -6,6 +6,10 @@ import com.trungpd.eventticketplatform.events.entity.Event;
 import com.trungpd.eventticketplatform.events.entity.EventStatus;
 import com.trungpd.eventticketplatform.events.repository.EventCheckerRepository;
 import com.trungpd.eventticketplatform.events.repository.EventRepository;
+import com.trungpd.eventticketplatform.identity.entity.Role;
+import com.trungpd.eventticketplatform.identity.entity.User;
+import com.trungpd.eventticketplatform.identity.entity.UserStatus;
+import com.trungpd.eventticketplatform.identity.service.IUserService;
 import com.trungpd.eventticketplatform.operations.dto.request.CheckInRequest;
 import com.trungpd.eventticketplatform.operations.dto.response.CheckInResponse;
 import com.trungpd.eventticketplatform.operations.enums.CheckInResult;
@@ -30,6 +34,7 @@ import org.mockito.quality.Strictness;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -59,6 +64,7 @@ class CheckInServiceTest {
     @Mock private CheckInLogRepository checkInLogRepository;
     @Mock private IUserService userService;
     @Mock private PaginationMapper paginationMapper;
+    @Mock private IUserService userService;
 
     @InjectMocks
     private CheckInService checkInService;
@@ -74,6 +80,7 @@ class CheckInServiceTest {
     private Ticket ticket;
     private TicketQrPayload payload;
     private CheckInRequest request;
+    private User checker;
 
     @BeforeEach
     void setUp() {
@@ -95,6 +102,12 @@ class CheckInServiceTest {
 
         request = new CheckInRequest();
         request.setQrCode("dummy-jwt-token");
+
+        checker = new User();
+        checker.setId(CHECKER_ID);
+        checker.setRoles(Set.of(Role.CHECKER));
+        checker.setStatus(UserStatus.ACTIVE);
+        when(userService.findById(CHECKER_ID)).thenReturn(checker);
     }
 
     private void stubValidFlow() {
@@ -120,6 +133,17 @@ class CheckInServiceTest {
         verify(ticketCheckInService).consume(TICKET_ID);
         verify(checkInAuditService).record(eq(CHECKER_ID), eq(EVENT_ID), eq(TICKET_ID), eq(CheckInResult.SUCCESS),
                 anyString(), eq("127.0.0.1"), eq("junit"));
+    }
+
+    @Test
+    void checkIn_shouldThrow_whenCheckerWasLockedAfterTokenIssued() {
+        checker.setStatus(UserStatus.BANNED);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> checkInService.checkIn(CHECKER_ID, request));
+
+        assertEquals("error.checker.inactive", ex.getMessageKey());
+        verify(ticketQrService, never()).parseEventId(anyString());
     }
 
     @Test
