@@ -43,15 +43,15 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool retryAfterRefresh = true,
   }) async {
-    final session = await _authService.validSession();
-    if (session == null) {
-      throw const ApiException(
-        'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-        statusCode: 401,
-      );
-    }
-
     try {
+      final session = await _authService.validSession();
+      if (session == null) {
+        throw const ApiException(
+          'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+          statusCode: 401,
+        );
+      }
+
       final uri = Uri.parse('${AppConfig.normalizedApiUrl}$path');
       final headers = {
         'Accept': 'application/json',
@@ -96,6 +96,8 @@ class ApiClient {
         );
       }
       return decoded;
+    } on AuthException catch (error) {
+      throw ApiException(error.message, statusCode: error.statusCode);
     } on ApiException {
       rethrow;
     } on TimeoutException {

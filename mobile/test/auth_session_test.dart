@@ -56,11 +56,28 @@ void main() {
         throwsA(isA<InvalidTokenException>()),
       );
     });
+
+    test('rejects tokens that belong to different users', () {
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      expect(
+        () => AuthSession.fromTokens(
+          accessToken: _jwt({
+            'sub': '1',
+            'roles': ['CHECKER'],
+            'exp': now + 900,
+          }),
+          refreshToken: _jwt({'sub': '2', 'exp': now + 604800}),
+        ),
+        throwsA(isA<InvalidTokenException>()),
+      );
+    });
   });
 }
 
 String _jwt(Map<String, dynamic> claims) {
   final header = base64Url.encode(utf8.encode(jsonEncode({'alg': 'HS256'})));
-  final payload = base64Url.encode(utf8.encode(jsonEncode(claims)));
+  final payload = base64Url.encode(
+    utf8.encode(jsonEncode({'sub': '1', ...claims})),
+  );
   return '$header.$payload.signature';
 }

@@ -13,12 +13,10 @@ class CheckerShell extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.authService,
-    required this.onLoggedOut,
   });
 
   final ApiClient apiClient;
   final AuthService authService;
-  final VoidCallback onLoggedOut;
 
   @override
   State<CheckerShell> createState() => _CheckerShellState();
@@ -71,7 +69,5 @@ class _CheckerShellState extends State<CheckerShell> {
 
   Future<void> logout() async {
     await widget.authService.logout();
-    if (!mounted) return;
-    widget.onLoggedOut();
   }
 }
