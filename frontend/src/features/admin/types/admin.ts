@@ -101,3 +101,12 @@ export interface CreateCheckerPayload {
   fullName: string;
   phone?: string;
 }
+
+export interface EventCheckerAssignment {
+  id: number;
+  eventId: number;
+  checkerId: number;
+  checkerEmail: string;
+  checkerFullName: string;
+  createdAt: string;
+}

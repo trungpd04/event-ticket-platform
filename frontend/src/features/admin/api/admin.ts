@@ -13,6 +13,7 @@ import {
   UpdateEventStatusPayload,
   Checker,
   CreateCheckerPayload,
+  EventCheckerAssignment,
   UserStatus
 } from '../types/admin';
 
@@ -81,4 +82,18 @@ export const createChecker = async (payload: CreateCheckerPayload): Promise<Chec
 export const updateCheckerStatus = async (id: number, status: UserStatus): Promise<Checker> => {
   const response = await axios.put(`/api/v1/admin/checkers/${id}/status`, { status });
   return response.data as Checker;
+};
+
+export const getEventCheckers = async (eventId: number): Promise<EventCheckerAssignment[]> => {
+  const response = await axios.get(`/api/v1/admin/events/${eventId}/checkers`);
+  return response.data as EventCheckerAssignment[];
+};
+
+export const assignEventChecker = async (eventId: number, checkerId: number): Promise<EventCheckerAssignment> => {
+  const response = await axios.post(`/api/v1/admin/events/${eventId}/checkers`, { checkerId });
+  return response.data as EventCheckerAssignment;
+};
+
+export const removeEventChecker = async (eventId: number, checkerId: number): Promise<void> => {
+  await axios.delete(`/api/v1/admin/events/${eventId}/checkers/${checkerId}`);
 };

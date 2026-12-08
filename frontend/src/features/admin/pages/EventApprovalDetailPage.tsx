@@ -19,6 +19,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 // project-imports
 import { openSnackbar } from 'api/snackbar';
 import AdminCard from 'features/admin/components/AdminCard';
+import EventCheckerAssignmentCard from 'features/admin/components/event-approval/EventCheckerAssignmentCard';
 import { getEventDetail, getFeePolicies, updateEventFeePolicy, updateEventStatus } from 'features/admin/api/admin';
 
 // types
@@ -131,8 +132,7 @@ export default function EventApprovalDetailPage() {
               <strong>{intl.formatMessage({ id: 'admin.events.location' })}:</strong> {event.location}
             </Typography>
             <Typography>
-              <strong>{intl.formatMessage({ id: 'admin.events.startTime' })}:</strong>{' '}
-              {formatDateTime(event.startTime, intl.locale)}
+              <strong>{intl.formatMessage({ id: 'admin.events.startTime' })}:</strong> {formatDateTime(event.startTime, intl.locale)}
             </Typography>
             <Typography>
               <strong>{intl.formatMessage({ id: 'admin.events.endTime' })}:</strong> {formatDateTime(event.endTime, intl.locale)}
@@ -173,9 +173,7 @@ export default function EventApprovalDetailPage() {
                   {url ? (
                     <Box component="img" src={url} alt={label} sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   ) : (
-                    <Typography color="secondary.800">
-                      {intl.formatMessage({ id: 'admin.events.imageUnavailable' })}
-                    </Typography>
+                    <Typography color="secondary.800">{intl.formatMessage({ id: 'admin.events.imageUnavailable' })}</Typography>
                   )}
                 </Box>
               </Grid>
@@ -232,6 +230,8 @@ export default function EventApprovalDetailPage() {
             </Button>
           </Stack>
         </AdminCard>
+
+        <EventCheckerAssignmentCard eventId={Number(id)} />
       </Stack>
     </Box>
   );
