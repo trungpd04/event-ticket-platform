@@ -60,19 +60,6 @@ export interface CreateOrderRequest {
   promotionCode?: string;
 }
 
-export interface MockPayRequest {
-  paymentMethod: string;
-  returnMessage?: string;
-}
-
-export interface MockPayResponse {
-  orderId: number;
-  status: string;
-  paidAt: string;
-  finalAmount: number;
-  message: string;
-}
-
 export interface PaymentInstruction {
   provider: string;
   paymentCode: string;

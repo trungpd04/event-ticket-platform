@@ -75,7 +75,7 @@ storage:
     folder: event-ticket-platform-test
 
 payment:
-  provider: ${PAYMENT_PROVIDER:MOCK}
+  provider: ${PAYMENT_PROVIDER:SEPAY}
   sepay:
     enabled: ${SEPAY_ENABLED:false}
     api-key: ${SEPAY_API_KEY:}

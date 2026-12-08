@@ -3,8 +3,6 @@ package com.trungpd.eventticketplatform.orders.controller;
 import com.trungpd.eventticketplatform.common.response.ApiResponse;
 import com.trungpd.eventticketplatform.common.response.PagedResponse;
 import com.trungpd.eventticketplatform.orders.dto.request.CreateOrderRequest;
-import com.trungpd.eventticketplatform.orders.dto.request.MockPaymentRequest;
-import com.trungpd.eventticketplatform.orders.dto.response.MockPaymentResponse;
 import com.trungpd.eventticketplatform.orders.dto.response.OrderResponse;
 import com.trungpd.eventticketplatform.orders.dto.response.OrderTicketResponse;
 import com.trungpd.eventticketplatform.orders.enums.OrderStatus;
@@ -60,15 +58,6 @@ public class OrderController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(ApiResponse.success(orderService.myOrders(userId, status, page, size)));
-    }
-
-    @PostMapping("/{id}/mock-pay")
-    @PreAuthorize("hasRole('CUSTOMER')")
-    public ResponseEntity<ApiResponse<MockPaymentResponse>> pay(
-            @AuthenticationPrincipal Long userId, @PathVariable Long id,
-            @RequestBody(required = false) MockPaymentRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(orderService.mockPay(userId, id,
-                request == null ? new MockPaymentRequest() : request)));
     }
 
     @PostMapping("/{id}/cancel")

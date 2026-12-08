@@ -38,6 +38,7 @@ public class PaymentMethodService implements IPaymentMethodService {
 
     private List<PaymentMethod> getDefaultPaymentMethods() {
         return Arrays.stream(PaymentProviderType.values())
+                .filter(type -> type != PaymentProviderType.MOCK)
                 .map(type -> PaymentMethod.builder()
                         .code(type.name())
                         .name(type.name())

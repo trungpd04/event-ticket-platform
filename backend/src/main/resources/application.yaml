@@ -10,7 +10,9 @@ ticket:
     warm-size: 100
 
 payment:
-  provider: ${PAYMENT_PROVIDER:MOCK}
+  provider: ${PAYMENT_PROVIDER:SEPAY}
+  mock:
+    enabled: ${MOCK_PAYMENT_ENABLED:false}
   sepay:
     enabled: ${SEPAY_ENABLED:false}
     api-key: ${SEPAY_API_KEY:}
