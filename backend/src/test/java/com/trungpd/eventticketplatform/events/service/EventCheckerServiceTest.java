@@ -12,6 +12,7 @@ import com.trungpd.eventticketplatform.events.repository.EventCheckerRepository;
 import com.trungpd.eventticketplatform.events.repository.EventRepository;
 import com.trungpd.eventticketplatform.identity.entity.Role;
 import com.trungpd.eventticketplatform.identity.entity.User;
+import com.trungpd.eventticketplatform.identity.entity.UserStatus;
 import com.trungpd.eventticketplatform.identity.service.IUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,8 +34,7 @@ import static org.mockito.Mockito.*;
 /**
  * Unit test cho EventCheckerService.
  *
- * Admin assign/gỡ nhân viên soát vé (CHECKER) cho từng sự kiện.
- * Checker chỉ được assign nếu user có role CHECKER.
+ * Organizer assign/gỡ checker thuộc quyền quản lý cho event của chính mình.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -51,9 +51,11 @@ class EventCheckerServiceTest {
 
     private static final Long EVENT_ID = 1L;
     private static final Long CHECKER_ID = 10L;
+    private static final Long ORGANIZER_ID = 5L;
 
     private User checkerUser;
     private User nonCheckerUser;
+    private Event event;
 
     @BeforeEach
     void setUp() {
@@ -62,11 +64,18 @@ class EventCheckerServiceTest {
         checkerUser.setEmail("checker@example.com");
         checkerUser.setFullName("Checker A");
         checkerUser.setRoles(Set.of(Role.CHECKER));
+        checkerUser.setStatus(UserStatus.ACTIVE);
+        checkerUser.setManagedByOrganizerId(ORGANIZER_ID);
 
         nonCheckerUser = new User();
         nonCheckerUser.setId(20L);
         nonCheckerUser.setEmail("customer@example.com");
         nonCheckerUser.setRoles(Set.of(Role.CUSTOMER));
+
+        event = new Event();
+        event.setId(EVENT_ID);
+        event.setOrganizerId(ORGANIZER_ID);
+        when(eventRepository.findById(EVENT_ID)).thenReturn(Optional.of(event));
     }
 
     @Test
@@ -74,7 +83,6 @@ class EventCheckerServiceTest {
         AssignCheckerRequest request = new AssignCheckerRequest();
         request.setCheckerId(CHECKER_ID);
 
-        when(eventRepository.existsById(EVENT_ID)).thenReturn(true);
         when(userService.findById(CHECKER_ID)).thenReturn(checkerUser);
         when(eventCheckerRepository.existsByEventIdAndCheckerId(EVENT_ID, CHECKER_ID)).thenReturn(false);
         when(eventCheckerRepository.save(any(EventChecker.class))).thenAnswer(inv -> {
@@ -84,7 +92,7 @@ class EventCheckerServiceTest {
             return ec;
         });
 
-        EventCheckerResponse response = eventCheckerService.assignChecker(EVENT_ID, request);
+        EventCheckerResponse response = eventCheckerService.assignChecker(ORGANIZER_ID, EVENT_ID, request);
 
         assertNotNull(response);
         assertEquals(EVENT_ID, response.getEventId());
@@ -97,11 +105,10 @@ class EventCheckerServiceTest {
         AssignCheckerRequest request = new AssignCheckerRequest();
         request.setCheckerId(nonCheckerUser.getId());
 
-        when(eventRepository.existsById(EVENT_ID)).thenReturn(true);
         when(userService.findById(nonCheckerUser.getId())).thenReturn(nonCheckerUser);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> eventCheckerService.assignChecker(EVENT_ID, request));
+                () -> eventCheckerService.assignChecker(ORGANIZER_ID, EVENT_ID, request));
 
         assertEquals("error.checker.user-not-checker", ex.getMessageKey());
         verify(eventCheckerRepository, never()).save(any());
@@ -112,12 +119,11 @@ class EventCheckerServiceTest {
         AssignCheckerRequest request = new AssignCheckerRequest();
         request.setCheckerId(CHECKER_ID);
 
-        when(eventRepository.existsById(EVENT_ID)).thenReturn(true);
         when(userService.findById(CHECKER_ID)).thenReturn(checkerUser);
         when(eventCheckerRepository.existsByEventIdAndCheckerId(EVENT_ID, CHECKER_ID)).thenReturn(true);
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> eventCheckerService.assignChecker(EVENT_ID, request));
+                () -> eventCheckerService.assignChecker(ORGANIZER_ID, EVENT_ID, request));
 
         assertEquals("error.checker.already-assigned", ex.getMessageKey());
     }
@@ -132,7 +138,7 @@ class EventCheckerServiceTest {
         when(eventCheckerRepository.findByEventIdAndCheckerId(EVENT_ID, CHECKER_ID))
                 .thenReturn(Optional.of(eventChecker));
 
-        eventCheckerService.removeChecker(EVENT_ID, CHECKER_ID);
+        eventCheckerService.removeChecker(ORGANIZER_ID, EVENT_ID, CHECKER_ID);
 
         verify(eventCheckerRepository).delete(eventChecker);
     }
@@ -143,7 +149,7 @@ class EventCheckerServiceTest {
                 .thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> eventCheckerService.removeChecker(EVENT_ID, CHECKER_ID));
+                () -> eventCheckerService.removeChecker(ORGANIZER_ID, EVENT_ID, CHECKER_ID));
 
         assertEquals("error.checker.not-assigned", ex.getMessageKey());
     }
@@ -156,14 +162,36 @@ class EventCheckerServiceTest {
         ec.setCheckerId(CHECKER_ID);
         ec.setCreatedAt(LocalDateTime.now());
 
-        when(eventRepository.existsById(EVENT_ID)).thenReturn(true);
         when(eventCheckerRepository.findByEventId(EVENT_ID)).thenReturn(List.of(ec));
         when(userService.findById(CHECKER_ID)).thenReturn(checkerUser);
 
-        List<EventCheckerResponse> result = eventCheckerService.findCheckersByEvent(EVENT_ID);
+        List<EventCheckerResponse> result = eventCheckerService.findCheckersByEvent(ORGANIZER_ID, EVENT_ID);
 
         assertEquals(1, result.size());
         assertEquals(CHECKER_ID, result.get(0).getCheckerId());
+    }
+
+    @Test
+    void assignChecker_shouldThrow_whenCheckerBelongsToAnotherOrganizer() {
+        checkerUser.setManagedByOrganizerId(999L);
+        AssignCheckerRequest request = new AssignCheckerRequest();
+        request.setCheckerId(CHECKER_ID);
+        when(userService.findById(CHECKER_ID)).thenReturn(checkerUser);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> eventCheckerService.assignChecker(ORGANIZER_ID, EVENT_ID, request));
+
+        assertEquals("error.checker.not-owned", ex.getMessageKey());
+        verify(eventCheckerRepository, never()).save(any());
+    }
+
+    @Test
+    void findCheckersByEvent_shouldThrow_whenEventBelongsToAnotherOrganizer() {
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> eventCheckerService.findCheckersByEvent(999L, EVENT_ID));
+
+        assertEquals("error.checker.not-event-owner", ex.getMessageKey());
+        verify(eventCheckerRepository, never()).findByEventId(anyLong());
     }
 
     @Test

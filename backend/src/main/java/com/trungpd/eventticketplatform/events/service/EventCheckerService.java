@@ -12,6 +12,7 @@ import com.trungpd.eventticketplatform.events.repository.EventCheckerRepository;
 import com.trungpd.eventticketplatform.events.repository.EventRepository;
 import com.trungpd.eventticketplatform.identity.entity.Role;
 import com.trungpd.eventticketplatform.identity.entity.User;
+import com.trungpd.eventticketplatform.identity.entity.UserStatus;
 import com.trungpd.eventticketplatform.identity.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,14 +32,18 @@ public class EventCheckerService implements IEventCheckerService {
 
     @Override
     @Transactional
-    public EventCheckerResponse assignChecker(Long eventId, AssignCheckerRequest request) {
-        if (!eventRepository.existsById(eventId)) {
-            throw new NotFoundException("error.event.not-found");
-        }
+    public EventCheckerResponse assignChecker(Long organizerId, Long eventId, AssignCheckerRequest request) {
+        findOwnedEvent(organizerId, eventId);
 
         User checker = userService.findById(request.getCheckerId());
         if (checker.getRoles() == null || !checker.getRoles().contains(Role.CHECKER)) {
             throw new BusinessException("error.checker.user-not-checker");
+        }
+        if (!organizerId.equals(checker.getManagedByOrganizerId())) {
+            throw new BusinessException("error.checker.not-owned");
+        }
+        if (checker.getStatus() != UserStatus.ACTIVE) {
+            throw new BusinessException("error.checker.inactive");
         }
 
         if (eventCheckerRepository.existsByEventIdAndCheckerId(eventId, checker.getId())) {
@@ -55,7 +60,8 @@ public class EventCheckerService implements IEventCheckerService {
 
     @Override
     @Transactional
-    public void removeChecker(Long eventId, Long checkerId) {
+    public void removeChecker(Long organizerId, Long eventId, Long checkerId) {
+        findOwnedEvent(organizerId, eventId);
         EventChecker eventChecker = eventCheckerRepository.findByEventIdAndCheckerId(eventId, checkerId)
                 .orElseThrow(() -> new BusinessException("error.checker.not-assigned"));
         eventCheckerRepository.delete(eventChecker);
@@ -63,10 +69,8 @@ public class EventCheckerService implements IEventCheckerService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<EventCheckerResponse> findCheckersByEvent(Long eventId) {
-        if (!eventRepository.existsById(eventId)) {
-            throw new NotFoundException("error.event.not-found");
-        }
+    public List<EventCheckerResponse> findCheckersByEvent(Long organizerId, Long eventId) {
+        findOwnedEvent(organizerId, eventId);
         List<EventChecker> checkers = eventCheckerRepository.findByEventId(eventId);
         return checkers.stream()
                 .map(ec -> {
@@ -99,5 +103,13 @@ public class EventCheckerService implements IEventCheckerService {
                 .checkerFullName(checker.getFullName())
                 .createdAt(eventChecker.getCreatedAt())
                 .build();
+    }
+
+    private void findOwnedEvent(Long organizerId, Long eventId) {
+        Event event = eventRepository.findById(eventId)
+                .orElseThrow(() -> new NotFoundException("error.event.not-found"));
+        if (!organizerId.equals(event.getOrganizerId())) {
+            throw new BusinessException("error.checker.not-event-owner");
+        }
     }
 }

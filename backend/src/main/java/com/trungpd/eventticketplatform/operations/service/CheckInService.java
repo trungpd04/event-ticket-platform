@@ -6,6 +6,10 @@ import com.trungpd.eventticketplatform.events.entity.Event;
 import com.trungpd.eventticketplatform.events.entity.EventStatus;
 import com.trungpd.eventticketplatform.events.repository.EventCheckerRepository;
 import com.trungpd.eventticketplatform.events.repository.EventRepository;
+import com.trungpd.eventticketplatform.identity.entity.Role;
+import com.trungpd.eventticketplatform.identity.entity.User;
+import com.trungpd.eventticketplatform.identity.entity.UserStatus;
+import com.trungpd.eventticketplatform.identity.service.IUserService;
 import com.trungpd.eventticketplatform.operations.dto.request.CheckInRequest;
 import com.trungpd.eventticketplatform.operations.dto.response.CheckInResponse;
 import com.trungpd.eventticketplatform.ticketing.dto.TicketQrPayload;
@@ -31,11 +35,19 @@ public class CheckInService implements ICheckInService {
     private final EventRepository eventRepository;
     private final EventCheckerRepository eventCheckerRepository;
     private final TicketQrService ticketQrService;
+    private final IUserService userService;
 
     @Override
     @Transactional
     public CheckInResponse checkIn(Long checkerUserId, CheckInRequest request) {
         String token = request.getQrCode();
+
+        User checker = userService.findById(checkerUserId);
+        if (checker.getStatus() != UserStatus.ACTIVE
+                || checker.getRoles() == null
+                || !checker.getRoles().contains(Role.CHECKER)) {
+            throw new BusinessException("error.checker.inactive");
+        }
 
         Long eventId = ticketQrService.parseEventId(token);
 

@@ -12,42 +12,41 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/admin/checkers")
+@RequestMapping("/api/v1/organizer/checkers")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasRole('ORGANIZER')")
 @SecurityRequirement(name = "bearerAuth")
-@Tag(name = "Admin Checker", description = "API quản lý nhân viên soát vé")
-public class AdminCheckerController {
+@Tag(name = "Organizer Checker", description = "API để ban tổ chức quản lý nhân viên soát vé riêng")
+public class OrganizerCheckerController {
 
     private final ICheckerManagementService checkerManagementService;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<UserResponse>>> getCheckers() {
-        return ResponseEntity.ok(ApiResponse.success(checkerManagementService.findAllCheckers()));
+    public ResponseEntity<ApiResponse<List<UserResponse>>> getCheckers(
+            @AuthenticationPrincipal Long organizerId) {
+        return ResponseEntity.ok(ApiResponse.success(checkerManagementService.findAllCheckers(organizerId)));
     }
 
     @PostMapping
     public ResponseEntity<ApiResponse<UserResponse>> createChecker(
+            @AuthenticationPrincipal Long organizerId,
             @Valid @RequestBody CreateCheckerRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(checkerManagementService.createChecker(request)));
+                .body(ApiResponse.success(checkerManagementService.createChecker(organizerId, request)));
     }
 
     @PutMapping("/{id}/status")
     public ResponseEntity<ApiResponse<UserResponse>> updateCheckerStatus(
+            @AuthenticationPrincipal Long organizerId,
             @PathVariable Long id,
             @Valid @RequestBody UpdateCheckerStatusRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(checkerManagementService.updateStatus(id, request)));
+        return ResponseEntity.ok(ApiResponse.success(
+                checkerManagementService.updateStatus(organizerId, id, request)));
     }
 }

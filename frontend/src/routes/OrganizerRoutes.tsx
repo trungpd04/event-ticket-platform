@@ -10,6 +10,8 @@ import RoleGuard from 'utils/route-guard/RoleGuard';
 // render - organizer pages
 const CreateEventPage = Loadable(lazy(() => import('features/organizer/pages/CreateEventPage')));
 const OrganizerEventsPage = Loadable(lazy(() => import('features/organizer/pages/OrganizerEventsPage')));
+const OrganizerCheckerManagementPage = Loadable(lazy(() => import('features/organizer/pages/OrganizerCheckerManagementPage')));
+const OrganizerEventCheckersPage = Loadable(lazy(() => import('features/organizer/pages/OrganizerEventCheckersPage')));
 
 // ==============================|| ORGANIZER ROUTES ||============================== //
 
@@ -34,6 +36,14 @@ const OrganizerRoutes = {
     {
       path: 'events/create',
       element: <CreateEventPage />
+    },
+    {
+      path: 'events/:eventId/checkers',
+      element: <OrganizerEventCheckersPage />
+    },
+    {
+      path: 'checkers',
+      element: <OrganizerCheckerManagementPage />
     }
   ]
 };

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 // material-ui
 import Box from '@mui/material/Box';
@@ -38,27 +38,30 @@ export default function OrganizerEventsPage() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
 
-  const loadEvents = async (currentPage: number) => {
-    setLoading(true);
-    try {
-      const response = await getOrganizerEvents(currentPage, PAGE_SIZE);
-      setEvents(response.content);
-      setTotalPages(response.totalPages);
-    } catch {
-      openSnackbar({
-        open: true,
-        message: intl.formatMessage({ id: 'organizer.events.loadError' }),
-        variant: 'alert',
-        alert: { color: 'error' }
-      } as any);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const loadEvents = useCallback(
+    async (currentPage: number) => {
+      setLoading(true);
+      try {
+        const response = await getOrganizerEvents(currentPage, PAGE_SIZE);
+        setEvents(response.content);
+        setTotalPages(response.totalPages);
+      } catch {
+        openSnackbar({
+          open: true,
+          message: intl.formatMessage({ id: 'organizer.events.loadError' }),
+          variant: 'alert',
+          alert: { color: 'error' }
+        } as any);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [intl]
+  );
 
   useEffect(() => {
     loadEvents(page);
-  }, [page, intl]);
+  }, [page, loadEvents]);
 
   const filteredEvents = useMemo(() => {
     if (!search.trim()) return events;
@@ -90,12 +93,7 @@ export default function OrganizerEventsPage() {
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
         <Typography variant="h3">{intl.formatMessage({ id: 'organizer.events.title' })}</Typography>
-        <Button
-          variant="contained"
-          color="primary"
-          startIcon={<Ticket2 size={18} />}
-          onClick={() => navigate('/organizer/events/create')}
-        >
+        <Button variant="contained" color="primary" startIcon={<Ticket2 size={18} />} onClick={() => navigate('/organizer/events/create')}>
           {intl.formatMessage({ id: 'organizer.events.create' })}
         </Button>
       </Stack>
@@ -167,6 +165,9 @@ export default function OrganizerEventsPage() {
                   </Stack>
                 </Stack>
                 <Stack direction="row" spacing={2} justifyContent="flex-end">
+                  <Button variant="outlined" color="secondary" onClick={() => navigate(`/organizer/events/${event.id}/checkers`)}>
+                    {intl.formatMessage({ id: 'organizer.checkers.manageAssignment' })}
+                  </Button>
                   {event.status === 'PENDING' && (
                     <Button variant="outlined" color="primary" onClick={() => handleRequestPublish(event.id)}>
                       {intl.formatMessage({ id: 'organizer.events.requestPublish' })}

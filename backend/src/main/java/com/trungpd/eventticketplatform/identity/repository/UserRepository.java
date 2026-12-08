@@ -18,10 +18,17 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
 
+    boolean existsByEmailIgnoreCase(String email);
+
     @Query("SELECT DISTINCT u FROM User u WHERE :role MEMBER OF u.roles AND u.status = :status")
     List<User> findByRoleAndStatus(@Param("role") Role role, @Param("status") UserStatus status);
 
-    @Query("SELECT DISTINCT u FROM User u JOIN u.roles role WHERE role = :role")
-    List<User> findAllByRole(@Param("role") Role role);
+    @Query("SELECT DISTINCT u FROM User u JOIN u.roles role " +
+            "WHERE role = :role AND u.managedByOrganizerId = :organizerId ORDER BY u.createdAt DESC")
+    List<User> findAllByRoleAndManagedByOrganizerId(
+            @Param("role") Role role,
+            @Param("organizerId") Long organizerId);
+
+    Optional<User> findByIdAndManagedByOrganizerId(Long id, Long managedByOrganizerId);
 
 }

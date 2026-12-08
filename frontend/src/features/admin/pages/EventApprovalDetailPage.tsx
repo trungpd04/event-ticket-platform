@@ -19,7 +19,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 // project-imports
 import { openSnackbar } from 'api/snackbar';
 import AdminCard from 'features/admin/components/AdminCard';
-import EventCheckerAssignmentCard from 'features/admin/components/event-approval/EventCheckerAssignmentCard';
 import { getEventDetail, getFeePolicies, updateEventFeePolicy, updateEventStatus } from 'features/admin/api/admin';
 
 // types
@@ -230,8 +229,6 @@ export default function EventApprovalDetailPage() {
             </Button>
           </Stack>
         </AdminCard>
-
-        <EventCheckerAssignmentCard eventId={Number(id)} />
       </Stack>
     </Box>
   );
