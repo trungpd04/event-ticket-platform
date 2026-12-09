@@ -43,13 +43,11 @@ public final class Constants {
             public static final String MAX_REQUESTS = "MAX_REQUESTS";
             public static final String REQUEST_WINDOW_MINUTES = "REQUEST_WINDOW_MINUTES";
             public static final String MAX_FAILED_ATTEMPTS = "MAX_FAILED_ATTEMPTS";
-            public static final String LOCK_MINUTES = "LOCK_MINUTES";
             public static final int DEFAULT_EXPIRY_MINUTES = 5;
             public static final int DEFAULT_COOLDOWN_SECONDS = 60;
             public static final int DEFAULT_MAX_REQUESTS = 5;
             public static final int DEFAULT_REQUEST_WINDOW_MINUTES = 15;
             public static final int DEFAULT_MAX_FAILED_ATTEMPTS = 5;
-            public static final int DEFAULT_LOCK_MINUTES = 15;
 
             private Otp() {}
         }

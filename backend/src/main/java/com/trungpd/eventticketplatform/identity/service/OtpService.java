@@ -28,14 +28,12 @@ public class OtpService implements IOtpService {
     private static final String MAX_REQUESTS_CODE = "MAX_REQUESTS";
     private static final String REQUEST_WINDOW_MINUTES_CODE = "REQUEST_WINDOW_MINUTES";
     private static final String MAX_FAILED_ATTEMPTS_CODE = "MAX_FAILED_ATTEMPTS";
-    private static final String LOCK_MINUTES_CODE = "LOCK_MINUTES";
 
     private static final int DEFAULT_EXPIRY_MINUTES = 5;
     private static final int DEFAULT_COOLDOWN_SECONDS = 60;
     private static final int DEFAULT_MAX_REQUESTS = 5;
     private static final int DEFAULT_REQUEST_WINDOW_MINUTES = 15;
     private static final int DEFAULT_MAX_FAILED_ATTEMPTS = 5;
-    private static final int DEFAULT_LOCK_MINUTES = 15;
 
     private final OtpRepository otpRepository;
     private final PlatformTransactionManager transactionManager;
@@ -60,6 +58,8 @@ public class OtpService implements IOtpService {
         if (recentRequests >= maxRequests) {
             throw new BusinessException("error.otp.rate-limited");
         }
+
+        otpRepository.markAllUnusedByEmailAsUsed(email);
 
         String code = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
 
@@ -107,26 +107,22 @@ public class OtpService implements IOtpService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        if (otp.getLockedUntil() != null && otp.getLockedUntil().isAfter(now)) {
-            return new ValidationResult(null, "error.otp.too-many-attempts");
-        }
         if (otp.isUsed()) {
             return new ValidationResult(null, "error.otp.used");
         }
         if (otp.getExpiredAt().isBefore(now)) {
             return new ValidationResult(null, "error.otp.expired");
         }
+        int maxFailedAttempts = configInt(MAX_FAILED_ATTEMPTS_CODE, DEFAULT_MAX_FAILED_ATTEMPTS);
+        if (otp.getFailedAttempts() >= maxFailedAttempts) {
+            return new ValidationResult(null, "error.otp.too-many-attempts");
+        }
         if (constantTimeEquals(otp.getCode(), code)) {
             return new ValidationResult(otp, null);
         }
 
         int failedAttempts = otp.getFailedAttempts() + 1;
-        int maxFailedAttempts = configInt(MAX_FAILED_ATTEMPTS_CODE, DEFAULT_MAX_FAILED_ATTEMPTS);
         otp.setFailedAttempts(failedAttempts);
-        if (failedAttempts >= maxFailedAttempts) {
-            int lockMinutes = configInt(LOCK_MINUTES_CODE, DEFAULT_LOCK_MINUTES);
-            otp.setLockedUntil(now.plusMinutes(lockMinutes));
-        }
         otpRepository.save(otp);
         return new ValidationResult(null, failedAttempts >= maxFailedAttempts
                 ? "error.otp.too-many-attempts" : "error.otp.invalid");
