@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 
 // material-ui
+import Button from '@mui/material/Button';
 import FormHelperText from '@mui/material/FormHelperText';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
@@ -29,10 +30,11 @@ export default function AuthCodeVerification() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const email = searchParams.get('email') || '';
-  const { verifyOtp } = useAuth();
+  const { verifyOtp, forgotPassword } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
 
   const [canResend, setCanResend] = useState(false);
+  const [isResending, setIsResending] = useState(false);
   const [timer, setTimer] = useState(60);
 
   useEffect(() => {
@@ -45,6 +47,33 @@ export default function AuthCodeVerification() {
   }, [timer]);
 
   const maskedEmail = email.replace(/(.{2})(.*)(@.*)/, '$1****$3');
+
+  const handleResend = async () => {
+    if (!email || !canResend || isResending) return;
+
+    setIsResending(true);
+    try {
+      await forgotPassword(email);
+      setTimer(60);
+      setCanResend(false);
+      inputRef.current?.focus();
+      openSnackbar({
+        open: true,
+        message: intl.formatMessage({ id: 'auth.codeVerification.resendSuccess' }),
+        variant: 'alert',
+        alert: { color: 'success' }
+      } as any);
+    } catch (err: any) {
+      openSnackbar({
+        open: true,
+        message: err.message || intl.formatMessage({ id: 'auth.codeVerification.resendFailed' }),
+        variant: 'alert',
+        alert: { color: 'error' }
+      } as any);
+    } finally {
+      setIsResending(false);
+    }
+  };
 
   return (
     <>
@@ -138,17 +167,18 @@ export default function AuthCodeVerification() {
                 <Typography variant="body2" sx={{ color: '#999' }}>
                   {intl.formatMessage({ id: 'auth.codeVerification.didntReceive' })}{' '}
                   {canResend ? (
-                    <Typography
-                      component="span"
-                      variant="body2"
-                      sx={{ color: 'primary.main', cursor: 'pointer', fontWeight: 500 }}
-                      onClick={() => {
-                        setTimer(60);
-                        setCanResend(false);
-                      }}
+                    <Button
+                      type="button"
+                      variant="text"
+                      size="small"
+                      disabled={isResending || !email}
+                      onClick={handleResend}
+                      sx={{ minWidth: 0, p: 0, verticalAlign: 'baseline', fontWeight: 500 }}
                     >
-                      {intl.formatMessage({ id: 'auth.codeVerification.resend' })}
-                    </Typography>
+                      {intl.formatMessage({
+                        id: isResending ? 'auth.codeVerification.resending' : 'auth.codeVerification.resend'
+                      })}
+                    </Button>
                   ) : (
                     <Typography component="span" variant="body2" sx={{ color: '#666' }}>
                       {intl.formatMessage({ id: 'auth.codeVerification.resendIn' }, { seconds: timer })}

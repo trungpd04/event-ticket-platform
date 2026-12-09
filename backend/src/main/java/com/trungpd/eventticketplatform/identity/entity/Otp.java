@@ -34,7 +34,4 @@ public class Otp extends BaseEntity {
     @Column(name = "failed_attempts", nullable = false)
     private int failedAttempts;
 
-    @Column(name = "locked_until")
-    private LocalDateTime lockedUntil;
-
 }

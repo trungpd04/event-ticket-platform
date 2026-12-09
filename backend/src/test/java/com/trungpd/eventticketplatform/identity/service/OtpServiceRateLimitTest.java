@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -53,6 +54,7 @@ class OtpServiceRateLimitTest {
                 () -> otpService.generateOtp("user@example.com", OtpType.FORGOT_PASSWORD));
 
         assertEquals("error.otp.rate-limited", exception.getMessageKey());
+        verify(otpRepository, never()).markAllUnusedByEmailAsUsed(any());
     }
 
     @Test
@@ -66,10 +68,11 @@ class OtpServiceRateLimitTest {
         String code = otpService.generateOtp("user@example.com", OtpType.FORGOT_PASSWORD);
 
         assertTrue(code.matches("\\d{6}"));
+        verify(otpRepository).markAllUnusedByEmailAsUsed("user@example.com");
     }
 
     @Test
-    void fifthInvalidAttempt_shouldPersistLockBeforeReturningError() {
+    void fifthInvalidAttempt_shouldPersistMaxAttemptsBeforeReturningError() {
         Otp otp = otp("123456");
         otp.setFailedAttempts(4);
         when(otpRepository.findTopByEmailIgnoreCaseAndTypeOrderByCreatedAtDesc(
@@ -82,7 +85,21 @@ class OtpServiceRateLimitTest {
         ArgumentCaptor<Otp> captor = ArgumentCaptor.forClass(Otp.class);
         verify(otpRepository).save(captor.capture());
         assertEquals(5, captor.getValue().getFailedAttempts());
-        assertTrue(captor.getValue().getLockedUntil().isAfter(LocalDateTime.now()));
+        verify(transactionManager).commit(any());
+    }
+
+    @Test
+    void attemptAfterMaximum_shouldBeRejectedWithoutIncrementingAgain() {
+        Otp otp = otp("123456");
+        otp.setFailedAttempts(5);
+        when(otpRepository.findTopByEmailIgnoreCaseAndTypeOrderByCreatedAtDesc(
+                "user@example.com", OtpType.FORGOT_PASSWORD)).thenReturn(Optional.of(otp));
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> otpService.validateOtp("user@example.com", "123456", OtpType.FORGOT_PASSWORD));
+
+        assertEquals("error.otp.too-many-attempts", exception.getMessageKey());
+        verify(otpRepository, never()).save(any());
         verify(transactionManager).commit(any());
     }
 
