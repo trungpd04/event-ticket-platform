@@ -81,7 +81,25 @@ public class TicketService implements ITicketService {
 
     @Transactional
     public void closeTicketSales(Long eventId) {
-        log.info("Closing ticket sales for event {}", eventId);
+        List<Order> pendingOrders = orderRepository.findByEventIdAndStatus(eventId, OrderStatus.PENDING_PAYMENT);
+        int cancelledOrders = 0;
+        int releasedTickets = 0;
+
+        for (Order order : pendingOrders) {
+            if (orderRepository.cancelPendingOrder(order.getId()) == 0) {
+                continue;
+            }
+            List<Long> detailIds = orderDetailRepository.findByOrderId(order.getId()).stream()
+                    .map(OrderDetail::getId)
+                    .toList();
+            if (!detailIds.isEmpty()) {
+                releasedTickets += ticketRepository.releaseTicketsByOrderDetailIds(detailIds);
+            }
+            cancelledOrders++;
+        }
+
+        log.info("Closed ticket sales for event {}: cancelled {} pending order(s), released {} ticket(s)",
+                eventId, cancelledOrders, releasedTickets);
     }
 
     @Transactional
@@ -249,9 +267,21 @@ public class TicketService implements ITicketService {
     }
 
     @Transactional(readOnly = true)
-    public TicketStatusResponse getTicketStatus(Long ticketId) {
+    public TicketStatusResponse getTicketStatus(Long userId, Long ticketId) {
+        User user = userService.findById(userId);
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new NotFoundException("error.ticket.not-found"));
+
+        if (ticket.getOrderDetailId() == null) {
+            throw new BusinessException("error.ticket.not-owner");
+        }
+        OrderDetail detail = orderDetailRepository.findById(ticket.getOrderDetailId())
+                .orElseThrow(() -> new NotFoundException("error.order.not-found"));
+        Order order = orderRepository.findById(detail.getOrderId())
+                .orElseThrow(() -> new NotFoundException("error.order.not-found"));
+        if (!order.getCustomerId().equals(user.getId())) {
+            throw new BusinessException("error.ticket.not-owner");
+        }
 
         return TicketStatusResponse.builder()
                 .ticketId(ticket.getId())

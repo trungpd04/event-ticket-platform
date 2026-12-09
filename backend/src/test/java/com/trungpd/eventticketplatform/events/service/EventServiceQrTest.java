@@ -5,6 +5,7 @@ import com.trungpd.eventticketplatform.common.storage.service.IFileUploadService
 import com.trungpd.eventticketplatform.events.entity.Event;
 import com.trungpd.eventticketplatform.events.entity.EventStatus;
 import com.trungpd.eventticketplatform.events.entity.FeePolicy;
+import com.trungpd.eventticketplatform.events.dto.request.PublishedEventUpdateRequest;
 import com.trungpd.eventticketplatform.events.dto.response.EventResponse;
 import com.trungpd.eventticketplatform.events.mapper.*;
 import com.trungpd.eventticketplatform.events.repository.EventPayoutInfoRepository;
@@ -17,6 +18,7 @@ import com.trungpd.eventticketplatform.events.service.IProvinceService;
 import com.trungpd.eventticketplatform.events.service.IWardService;
 import com.trungpd.eventticketplatform.common.storage.enums.FileType;
 import com.trungpd.eventticketplatform.identity.service.IUserService;
+import com.trungpd.eventticketplatform.identity.entity.User;
 import com.trungpd.eventticketplatform.ticketing.mapper.TicketTypeMapper;
 import com.trungpd.eventticketplatform.ticketing.repository.TicketTypeRepository;
 import com.trungpd.eventticketplatform.ticketing.service.ITicketService;
@@ -160,5 +162,34 @@ class EventServiceQrTest {
 
         assertEquals(0, closed);
         verify(eventRepository, never()).saveAll(any());
+    }
+
+    @Test
+    void applyPublishedEventUpdate_shouldValidateImageAgainstOrganizerOwnership() {
+        Event event = new Event();
+        event.setId(1L);
+        event.setOrganizerId(20L);
+        User admin = new User();
+        admin.setId(10L);
+        admin.setEmail("admin@example.com");
+        User organizer = new User();
+        organizer.setId(20L);
+        organizer.setEmail("organizer@example.com");
+        PublishedEventUpdateRequest request = new PublishedEventUpdateRequest();
+        request.setThumbnailFileId(55L);
+
+        when(userService.findById(10L)).thenReturn(admin);
+        when(userService.findById(20L)).thenReturn(organizer);
+        when(eventRepository.save(event)).thenReturn(event);
+        when(fileUploadService.findByReferenceIdAndType(1L, FileType.EVENT_THUMBNAIL))
+                .thenReturn(Optional.empty());
+        when(fileUploadService.findByReferenceIdAndType(1L, FileType.BANNER))
+                .thenReturn(Optional.empty());
+
+        eventService.applyPublishedEventUpdate(10L, event, request);
+
+        verify(fileUploadService).validateEventImage(
+                55L, FileType.EVENT_THUMBNAIL, "organizer@example.com");
+        verify(fileUploadService).linkToEvent(55L, 1L);
     }
 }

@@ -11,7 +11,7 @@ public interface IPromotionService {
 
     PromotionResponse createPromotion(Long userId, Long eventId, PromotionRequest request);
 
-    List<PromotionResponse> getPromotionsByEvent(Long eventId);
+    List<PromotionResponse> getPromotionsByEvent(Long userId, Long eventId);
 
     PromotionValidationResponse validatePromotion(ValidatePromotionRequest request);
 }
