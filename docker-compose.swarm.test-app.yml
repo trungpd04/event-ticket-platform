@@ -7,8 +7,8 @@ version: '3.8'
 #   host ports.
 # - PostgreSQL lives in docker-compose.swarm.test-db.yml; this stack attaches to
 #   the shared overlay network as external.
-# - Image refs are rendered by the deploy workflow so changed components use an
-#   immutable git-SHA tag, while unchanged components keep their current image.
+# - Image refs are rendered by the deploy workflow. Changed components use the
+#   registry digest produced by the build; unchanged components keep their current digest.
 
 services:
   nginx:
@@ -27,10 +27,17 @@ services:
         delay: 5s
         order: start-first
         failure_action: rollback
+        monitor: 30s
+        max_failure_ratio: 0
       restart_policy:
         condition: any
         delay: 5s
         max_attempts: 3
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     networks:
       - event-ticket-network-test
 
@@ -45,6 +52,8 @@ services:
         delay: 10s
         order: start-first
         failure_action: rollback
+        monitor: 30s
+        max_failure_ratio: 0
       restart_policy:
         condition: any
         delay: 5s
@@ -61,12 +70,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://event-ticket-test-db_postgres:5432/event_ticket_test
       PAYMENT_PROVIDER: SEPAY
       SEPAY_ENABLED: "true"
-      SPRING_MAIL_USERNAME: ${MAIL_USERNAME}
-      SPRING_MAIL_PASSWORD: ${MAIL_PASSWORD}
     secrets:
       - db_password
       - jwt_secret
-      - google_client_id
       - mail_username
       - mail_password
       - admin_email
@@ -74,6 +80,7 @@ services:
       - cloudinary_cloud_name
       - cloudinary_api_key
       - cloudinary_api_secret
+      - sepay_api_key
       - sepay_webhook_secret
       - sepay_account_number
       - sepay_bank_code
@@ -85,6 +92,8 @@ services:
         delay: 30s
         order: start-first
         failure_action: rollback
+        monitor: 90s
+        max_failure_ratio: 0
       restart_policy:
         condition: any
         delay: 5s
@@ -105,30 +114,44 @@ networks:
 
 secrets:
   db_password:
-    file: /home/event-ticket/secrets/test/db_password
+    external: true
+    name: ${DB_PASSWORD_SECRET}
   jwt_secret:
-    file: /home/event-ticket/secrets/test/jwt_secret
-  google_client_id:
-    file: /home/event-ticket/secrets/test/google_client_id
+    external: true
+    name: ${JWT_SECRET_SECRET}
   mail_username:
-    file: /home/event-ticket/secrets/test/mail_username
+    external: true
+    name: ${MAIL_USERNAME_SECRET}
   mail_password:
-    file: /home/event-ticket/secrets/test/mail_password
+    external: true
+    name: ${MAIL_PASSWORD_SECRET}
   admin_email:
-    file: /home/event-ticket/secrets/test/admin_email
+    external: true
+    name: ${ADMIN_EMAIL_SECRET}
   admin_password:
-    file: /home/event-ticket/secrets/test/admin_password
+    external: true
+    name: ${ADMIN_PASSWORD_SECRET}
   cloudinary_cloud_name:
-    file: /home/event-ticket/secrets/test/cloudinary_cloud_name
+    external: true
+    name: ${CLOUDINARY_CLOUD_NAME_SECRET}
   cloudinary_api_key:
-    file: /home/event-ticket/secrets/test/cloudinary_api_key
+    external: true
+    name: ${CLOUDINARY_API_KEY_SECRET}
   cloudinary_api_secret:
-    file: /home/event-ticket/secrets/test/cloudinary_api_secret
+    external: true
+    name: ${CLOUDINARY_API_SECRET_SECRET}
+  sepay_api_key:
+    external: true
+    name: ${SEPAY_API_KEY_SECRET}
   sepay_webhook_secret:
-    file: /home/event-ticket/secrets/test/sepay_webhook_secret
+    external: true
+    name: ${SEPAY_WEBHOOK_SECRET_SECRET}
   sepay_account_number:
-    file: /home/event-ticket/secrets/test/sepay_account_number
+    external: true
+    name: ${SEPAY_ACCOUNT_NUMBER_SECRET}
   sepay_bank_code:
-    file: /home/event-ticket/secrets/test/sepay_bank_code
+    external: true
+    name: ${SEPAY_BANK_CODE_SECRET}
   sepay_payment_prefix:
-    file: /home/event-ticket/secrets/test/sepay_payment_prefix
+    external: true
+    name: ${SEPAY_PAYMENT_PREFIX_SECRET}
