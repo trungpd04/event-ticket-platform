@@ -34,6 +34,7 @@ jobs:
               - 'backend/**'
             frontend:
               - 'frontend/**'
+              - '.github/workflows/deploy-swarm-test.yml'
             app_infra:
               - 'nginx/nginx.swarm.test.conf'
               - 'docker-compose.swarm.test-app.yml'
@@ -123,6 +124,7 @@ jobs:
     needs: [changes, verify-frontend]
     if: needs.changes.outputs.frontend == 'true' && needs.verify-frontend.result == 'success'
     runs-on: ubuntu-latest
+    environment: test
     outputs:
       digest: ${{ steps.build.outputs.digest }}
     steps:
@@ -133,6 +135,11 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/setup-buildx-action@v3
+      - name: Validate Google client ID
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+        run: |
+          test -n "$GOOGLE_CLIENT_ID" || { echo "ERROR: GOOGLE_CLIENT_ID is empty" >&2; exit 1; }
       - name: Build and push frontend image
         id: build
         uses: docker/build-push-action@v6
@@ -143,7 +150,9 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/event-ticket-fe:test-${{ github.sha }}
             ghcr.io/${{ github.repository_owner }}/event-ticket-fe:candidate-${{ hashFiles('frontend/**') }}
-          build-args: VITE_APP_API_URL=/
+          build-args: |
+            VITE_APP_API_URL=/
+            VITE_APP_GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID }}
           cache-from: type=gha,scope=frontend-test
           cache-to: type=gha,mode=max,scope=frontend-test
           provenance: mode=max
@@ -181,6 +190,7 @@ jobs:
       SWARM_ADVERTISE_ADDR: ${{ secrets.SSH_HOST }}
       DB_PASSWORD_VALUE: ${{ secrets.DB_PASSWORD_TEST }}
       JWT_SECRET_VALUE: ${{ secrets.JWT_SECRET_TEST }}
+      GOOGLE_CLIENT_ID_VALUE: ${{ secrets.GOOGLE_CLIENT_ID }}
       MAIL_USERNAME_VALUE: ${{ secrets.MAIL_USERNAME }}
       MAIL_PASSWORD_VALUE: ${{ secrets.MAIL_PASSWORD }}
       ADMIN_EMAIL_VALUE: ${{ secrets.ADMIN_EMAIL }}
@@ -224,7 +234,7 @@ jobs:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           password: ${{ secrets.SSH_PASSWORD }}
-          envs: DEPLOY_ENV,BACKEND_CHANGED,FRONTEND_CHANGED,APP_INFRA_CHANGED,DB_INFRA_CHANGED,EDGE_INFRA_CHANGED,BACKEND_IMAGE,FRONTEND_IMAGE,GHCR_OWNER,GHCR_TOKEN,SWARM_ADVERTISE_ADDR,DB_PASSWORD_VALUE,JWT_SECRET_VALUE,MAIL_USERNAME_VALUE,MAIL_PASSWORD_VALUE,ADMIN_EMAIL_VALUE,ADMIN_PASSWORD_VALUE,CLOUDINARY_CLOUD_NAME_VALUE,CLOUDINARY_API_KEY_VALUE,CLOUDINARY_API_SECRET_VALUE,SEPAY_WEBHOOK_SECRET_VALUE,SEPAY_ACCOUNT_NUMBER_VALUE,SEPAY_BANK_CODE_VALUE,SEPAY_PAYMENT_PREFIX_VALUE
+          envs: DEPLOY_ENV,BACKEND_CHANGED,FRONTEND_CHANGED,APP_INFRA_CHANGED,DB_INFRA_CHANGED,EDGE_INFRA_CHANGED,BACKEND_IMAGE,FRONTEND_IMAGE,GHCR_OWNER,GHCR_TOKEN,SWARM_ADVERTISE_ADDR,DB_PASSWORD_VALUE,JWT_SECRET_VALUE,GOOGLE_CLIENT_ID_VALUE,MAIL_USERNAME_VALUE,MAIL_PASSWORD_VALUE,ADMIN_EMAIL_VALUE,ADMIN_PASSWORD_VALUE,CLOUDINARY_CLOUD_NAME_VALUE,CLOUDINARY_API_KEY_VALUE,CLOUDINARY_API_SECRET_VALUE,SEPAY_WEBHOOK_SECRET_VALUE,SEPAY_ACCOUNT_NUMBER_VALUE,SEPAY_BANK_CODE_VALUE,SEPAY_PAYMENT_PREFIX_VALUE
           command_timeout: 20m
           script: sh /home/event-ticket/event-ticket-configuration/.github/scripts/deploy-swarm.sh
       - name: Public smoke tests
