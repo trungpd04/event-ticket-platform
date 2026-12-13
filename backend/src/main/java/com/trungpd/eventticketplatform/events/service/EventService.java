@@ -351,7 +351,8 @@ public class EventService implements IEventService {
     @CacheEvict(value = "events", key = "#event.id")
     @Transactional
     public void applyPublishedEventUpdate(Long adminUserId, Event event, PublishedEventUpdateRequest request) {
-        User admin = userService.findById(adminUserId);
+        userService.findById(adminUserId);
+        User organizer = userService.findById(event.getOrganizerId());
 
         if (request.getDescription() != null) {
             event.setDescription(request.getDescription());
@@ -394,7 +395,7 @@ public class EventService implements IEventService {
                 fileUploadService.unlinkFromEvent(currentThumbnailId);
             }
             linkEventImage(updated.getId(), request.getThumbnailFileId(),
-                    FileType.EVENT_THUMBNAIL, admin.getEmail());
+                    FileType.EVENT_THUMBNAIL, organizer.getEmail());
         }
 
         if (request.getBannerFileId() != null
@@ -403,7 +404,7 @@ public class EventService implements IEventService {
                 fileUploadService.unlinkFromEvent(currentBannerId);
             }
             linkEventImage(updated.getId(), request.getBannerFileId(),
-                    FileType.BANNER, admin.getEmail());
+                    FileType.BANNER, organizer.getEmail());
         }
     }
 

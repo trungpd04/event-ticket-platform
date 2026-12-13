@@ -34,6 +34,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.web.util.HtmlUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -171,7 +172,7 @@ class OrderServicePaymentTest {
                 eq("customer@example.com"),
                 eq("Vé sự kiện: Đêm nhạc mùa hè - 19:30 15/01/2027 - RES-123456"),
                 org.mockito.ArgumentMatchers.argThat(content ->
-                        content.contains("Đêm nhạc mùa hè")
+                        HtmlUtils.htmlUnescape(content).contains("Đêm nhạc mùa hè")
                                 && content.contains("19:30 15/01/2027")
                                 && content.contains("signed-qr-jwt"))
         );
