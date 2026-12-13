@@ -39,8 +39,6 @@ class OtpServiceRateLimitTest {
         otpService = new OtpService(otpRepository, transactionManager, platformConfigService);
         when(platformConfigService.getInt(any(), any(), any(Integer.class)))
                 .thenAnswer(invocation -> invocation.getArgument(2));
-        when(transactionManager.getTransaction(any(TransactionDefinition.class)))
-                .thenReturn(new SimpleTransactionStatus());
     }
 
     @Test
@@ -75,6 +73,8 @@ class OtpServiceRateLimitTest {
     void fifthInvalidAttempt_shouldPersistMaxAttemptsBeforeReturningError() {
         Otp otp = otp("123456");
         otp.setFailedAttempts(4);
+        when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+                .thenReturn(new SimpleTransactionStatus());
         when(otpRepository.findTopByEmailIgnoreCaseAndTypeOrderByCreatedAtDesc(
                 "user@example.com", OtpType.FORGOT_PASSWORD)).thenReturn(Optional.of(otp));
 
@@ -92,6 +92,8 @@ class OtpServiceRateLimitTest {
     void attemptAfterMaximum_shouldBeRejectedWithoutIncrementingAgain() {
         Otp otp = otp("123456");
         otp.setFailedAttempts(5);
+        when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+                .thenReturn(new SimpleTransactionStatus());
         when(otpRepository.findTopByEmailIgnoreCaseAndTypeOrderByCreatedAtDesc(
                 "user@example.com", OtpType.FORGOT_PASSWORD)).thenReturn(Optional.of(otp));
 
