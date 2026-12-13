@@ -1,5 +1,8 @@
 // ==============================|| ADMIN - TYPES ||============================== //
 
+// types
+import { BankAccount, EventSettings } from 'types/organizer';
+
 export interface AdminEvent {
   id: number;
   title: string;
@@ -65,7 +68,7 @@ export interface PagedResponse<T> {
   last: boolean;
 }
 
-export type EventStatus = 'PENDING' | 'PENDING_REVIEW' | 'PUBLISHED' | 'CLOSED';
+export type EventStatus = 'PENDING' | 'PENDING_REVIEW' | 'PUBLISHED' | 'ONGOING' | 'CLOSED';
 
 export interface SearchAdminEventsParams {
   title?: string;
@@ -100,4 +103,33 @@ export interface CreateCheckerPayload {
   password: string;
   fullName: string;
   phone?: string;
+}
+
+export type EventUpdateRequestStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
+
+export interface EventUpdateRequestPayload {
+  description?: string;
+  thumbnailFileId?: number | null;
+  bannerFileId?: number | null;
+  categoryId?: number | null;
+  settings?: EventSettings;
+  payoutInfo?: BankAccount;
+}
+
+export interface EventUpdateRequest {
+  id: number;
+  eventId: number;
+  eventTitle?: string;
+  organizerId: number;
+  organizerEmail?: string;
+  categoryName?: string;
+  thumbnailUrl?: string;
+  bannerUrl?: string;
+  payload: EventUpdateRequestPayload;
+  status: EventUpdateRequestStatus;
+  rejectionReason?: string;
+  reviewedBy?: number;
+  reviewedAt?: string;
+  createdAt: string;
+  updatedAt: string;
 }
