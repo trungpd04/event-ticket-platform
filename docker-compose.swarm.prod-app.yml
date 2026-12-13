@@ -72,7 +72,6 @@ services:
       - cloudinary_cloud_name
       - cloudinary_api_key
       - cloudinary_api_secret
-      - sepay_api_key
       - sepay_webhook_secret
       - sepay_account_number
       - sepay_bank_code
@@ -123,8 +122,6 @@ secrets:
     file: /home/event-ticket/secrets/prod/cloudinary_api_key
   cloudinary_api_secret:
     file: /home/event-ticket/secrets/prod/cloudinary_api_secret
-  sepay_api_key:
-    file: /home/event-ticket/secrets/prod/sepay_api_key
   sepay_webhook_secret:
     file: /home/event-ticket/secrets/prod/sepay_webhook_secret
   sepay_account_number:

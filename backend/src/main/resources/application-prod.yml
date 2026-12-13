@@ -77,7 +77,6 @@ payment:
   provider: ${PAYMENT_PROVIDER:SEPAY}
   sepay:
     enabled: ${SEPAY_ENABLED:false}
-    api-key: ${SEPAY_API_KEY}
     webhook-secret: ${SEPAY_WEBHOOK_SECRET}
     account-number: ${SEPAY_ACCOUNT_NUMBER}
     bank-code: ${SEPAY_BANK_CODE}

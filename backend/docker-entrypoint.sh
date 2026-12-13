@@ -36,9 +36,6 @@ fi
 if [ -f /run/secrets/cloudinary_api_secret ]; then
   export CLOUDINARY_API_SECRET="$(cat /run/secrets/cloudinary_api_secret)"
 fi
-if [ -f /run/secrets/sepay_api_key ]; then
-  export SEPAY_API_KEY="$(cat /run/secrets/sepay_api_key)"
-fi
 if [ -f /run/secrets/sepay_webhook_secret ]; then
   export SEPAY_WEBHOOK_SECRET="$(cat /run/secrets/sepay_webhook_secret)"
 fi

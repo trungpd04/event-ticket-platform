@@ -179,7 +179,6 @@ jobs:
              echo '${{ secrets.CLOUDINARY_CLOUD_NAME }}' > /home/event-ticket/secrets/test/cloudinary_cloud_name
              echo '${{ secrets.CLOUDINARY_API_KEY }}' > /home/event-ticket/secrets/test/cloudinary_api_key
              echo '${{ secrets.CLOUDINARY_API_SECRET }}' > /home/event-ticket/secrets/test/cloudinary_api_secret
-             echo '${{ secrets.SEPAY_API_KEY }}' > /home/event-ticket/secrets/test/sepay_api_key
              echo '${{ secrets.SEPAY_WEBHOOK_SECRET }}' > /home/event-ticket/secrets/test/sepay_webhook_secret
              echo '${{ secrets.SEPAY_ACCOUNT_NUMBER }}' > /home/event-ticket/secrets/test/sepay_account_number
              echo '${{ secrets.SEPAY_BANK_CODE }}' > /home/event-ticket/secrets/test/sepay_bank_code
