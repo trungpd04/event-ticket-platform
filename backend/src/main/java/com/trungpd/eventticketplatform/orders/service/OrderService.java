@@ -229,9 +229,9 @@ public class OrderService implements IOrderService {
     }
 
     private void ensureFeesSnapshot(Order order) {
-        if (order.getPlatformServiceFee() != null
-                && order.getPlatformProcessingFee() != null
-                && order.getCommissionFee() != null) {
+        if (isPositive(order.getPlatformServiceFee())
+                || isPositive(order.getPlatformProcessingFee())
+                || isPositive(order.getCommissionFee())) {
             return;
         }
         Event event = eventRepository.findById(order.getEventId())
@@ -267,6 +267,10 @@ public class OrderService implements IOrderService {
         long currentDiscount = order.getDiscountAmount() == null ? 0L : order.getDiscountAmount();
         order.setFinalAmount(total - currentDiscount + platformFee);
         orderRepository.save(order);
+    }
+
+    private boolean isPositive(Long amount) {
+        return amount != null && amount > 0;
     }
 
     private void applyPromotion(Order order, String code) {
