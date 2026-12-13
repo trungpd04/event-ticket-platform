@@ -80,7 +80,6 @@ services:
       - cloudinary_cloud_name
       - cloudinary_api_key
       - cloudinary_api_secret
-      - sepay_api_key
       - sepay_webhook_secret
       - sepay_account_number
       - sepay_bank_code
@@ -140,9 +139,6 @@ secrets:
   cloudinary_api_secret:
     external: true
     name: ${CLOUDINARY_API_SECRET_SECRET}
-  sepay_api_key:
-    external: true
-    name: ${SEPAY_API_KEY_SECRET}
   sepay_webhook_secret:
     external: true
     name: ${SEPAY_WEBHOOK_SECRET_SECRET}
