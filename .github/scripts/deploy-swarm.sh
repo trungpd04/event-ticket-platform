@@ -132,6 +132,7 @@ printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_OWNER" --password-std
 
 ensure_secret db-password "${DB_PASSWORD_VALUE-}" DB_PASSWORD_SECRET
 ensure_secret jwt-secret "${JWT_SECRET_VALUE-}" JWT_SECRET_SECRET
+ensure_secret google-client-id "${GOOGLE_CLIENT_ID_VALUE-}" GOOGLE_CLIENT_ID_SECRET
 ensure_secret mail-username "${MAIL_USERNAME_VALUE-}" MAIL_USERNAME_SECRET
 ensure_secret mail-password "${MAIL_PASSWORD_VALUE-}" MAIL_PASSWORD_SECRET
 ensure_secret admin-email "${ADMIN_EMAIL_VALUE-}" ADMIN_EMAIL_SECRET
@@ -209,7 +210,7 @@ fi
 if [ "$BACKEND_CHANGED" = "true" ] || [ "$FRONTEND_CHANGED" = "true" ] || [ "$APP_INFRA_CHANGED" = "true" ] || ! service_exists "$backend_service"; then
   rendered_manifest=$(mktemp "$config_dir/${app_manifest}.rendered.XXXXXX")
   trap 'rm -f "$rendered_manifest"' EXIT HUP INT TERM
-  envsubst '${BE_IMAGE} ${FE_IMAGE} ${DB_PASSWORD_SECRET} ${JWT_SECRET_SECRET} ${MAIL_USERNAME_SECRET} ${MAIL_PASSWORD_SECRET} ${ADMIN_EMAIL_SECRET} ${ADMIN_PASSWORD_SECRET} ${CLOUDINARY_CLOUD_NAME_SECRET} ${CLOUDINARY_API_KEY_SECRET} ${CLOUDINARY_API_SECRET_SECRET} ${SEPAY_WEBHOOK_SECRET_SECRET} ${SEPAY_ACCOUNT_NUMBER_SECRET} ${SEPAY_BANK_CODE_SECRET} ${SEPAY_PAYMENT_PREFIX_SECRET}' < "$config_dir/$app_manifest" > "$rendered_manifest"
+  envsubst '${BE_IMAGE} ${FE_IMAGE} ${DB_PASSWORD_SECRET} ${JWT_SECRET_SECRET} ${GOOGLE_CLIENT_ID_SECRET} ${MAIL_USERNAME_SECRET} ${MAIL_PASSWORD_SECRET} ${ADMIN_EMAIL_SECRET} ${ADMIN_PASSWORD_SECRET} ${CLOUDINARY_CLOUD_NAME_SECRET} ${CLOUDINARY_API_KEY_SECRET} ${CLOUDINARY_API_SECRET_SECRET} ${SEPAY_WEBHOOK_SECRET_SECRET} ${SEPAY_ACCOUNT_NUMBER_SECRET} ${SEPAY_BANK_CODE_SECRET} ${SEPAY_PAYMENT_PREFIX_SECRET}' < "$config_dir/$app_manifest" > "$rendered_manifest"
   docker stack deploy -c "$rendered_manifest" "$app_stack" --with-registry-auth
   rm -f "$rendered_manifest"
   trap - EXIT HUP INT TERM
