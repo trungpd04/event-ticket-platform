@@ -81,7 +81,6 @@ export const JWTProvider = ({ children }: { children: React.ReactElement }) => {
         user
       }
     });
-
   };
 
   const googleLogin = async (idToken: string) => {

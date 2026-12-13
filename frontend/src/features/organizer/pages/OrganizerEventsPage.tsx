@@ -61,7 +61,7 @@ export default function OrganizerEventsPage() {
 
   useEffect(() => {
     loadEvents(page);
-  }, [page, loadEvents]);
+  }, [loadEvents, page]);
 
   const filteredEvents = useMemo(() => {
     if (!search.trim()) return events;

@@ -12,7 +12,9 @@ export default function PublicFooter() {
         <Grid container spacing={5}>
           <Grid size={{ xs: 12, md: 5 }}>
             <Typography variant="h4" fontWeight={800} letterSpacing="-0.06em">
-              <Box component="span" sx={{ fontFamily: "'Lobster', cursive", color: 'primary.main', fontWeight: 400 }}>Evenjo</Box>
+              <Box component="span" sx={{ fontFamily: "'Lobster', cursive", color: 'primary.main', fontWeight: 400 }}>
+                Evenjo
+              </Box>
             </Typography>
             <Typography color="text.secondary" sx={{ mt: 2, maxWidth: 360 }}>
               {intl.formatMessage({

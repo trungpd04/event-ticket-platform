@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 // material-ui
 import Alert from '@mui/material/Alert';
@@ -34,7 +34,7 @@ import { Category, EventUpdateRequest } from 'features/admin/types/admin';
 import { formatDateTime } from 'utils/format';
 
 // assets
-import { Calendar, Profile, Tag, User } from 'iconsax-reactjs';
+import { Calendar, Tag, User } from 'iconsax-reactjs';
 
 // ==============================|| EVENT UPDATE REQUEST DETAIL PAGE ||============================== //
 
@@ -51,7 +51,7 @@ export default function EventUpdateRequestApprovalDetailPage() {
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const [data, cats] = await Promise.all([getEventUpdateRequestDetail(requestId), getCategoriesAdmin()]);
@@ -67,11 +67,11 @@ export default function EventUpdateRequestApprovalDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [intl, requestId]);
 
   useEffect(() => {
     load();
-  }, [requestId, intl]);
+  }, [load]);
 
   const handleApprove = async () => {
     setProcessing(true);
@@ -280,7 +280,11 @@ export default function EventUpdateRequestApprovalDetailPage() {
                 {payload.settings.isPublic !== undefined && (
                   <InfoItem label={intl.formatMessage({ id: 'createEvent.publicEvent' })}>
                     <Chip
-                      label={payload.settings.isPublic ? intl.formatMessage({ id: 'admin.common.yes' }) : intl.formatMessage({ id: 'admin.common.no' })}
+                      label={
+                        payload.settings.isPublic
+                          ? intl.formatMessage({ id: 'admin.common.yes' })
+                          : intl.formatMessage({ id: 'admin.common.no' })
+                      }
                       color={payload.settings.isPublic ? 'success' : 'default'}
                       size="small"
                     />
@@ -323,7 +327,14 @@ export default function EventUpdateRequestApprovalDetailPage() {
                 <Button variant="contained" color="primary" disabled={processing} onClick={handleApprove} size="large" sx={{ flex: 1 }}>
                   {intl.formatMessage({ id: 'admin.eventUpdateRequest.approve' })}
                 </Button>
-                <Button variant="outlined" color="error" disabled={processing} onClick={() => setRejectDialogOpen(true)} size="large" sx={{ flex: 1 }}>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  disabled={processing}
+                  onClick={() => setRejectDialogOpen(true)}
+                  size="large"
+                  sx={{ flex: 1 }}
+                >
                   {intl.formatMessage({ id: 'admin.eventUpdateRequest.reject' })}
                 </Button>
               </Stack>

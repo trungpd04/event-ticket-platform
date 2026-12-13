@@ -609,7 +609,6 @@
   "common.all": "Tất cả",
   "common.view": "Xem",
   "admin.payouts": "Duyệt chi trả",
-  "orderStatus.expired": "Hết hạn",
   "createEvent.defaultFeePolicyTitle": "Gói phí mặc định của nền tảng",
   "createEvent.defaultFeePolicyDescription": "Các khoản phí được áp dụng khi bạn tạo sự kiện. Chính sách này được hệ thống khóa và không thể thay đổi tại bước này.",
   "createEvent.defaultFeePolicyLoading": "Đang tải gói phí mặc định...",

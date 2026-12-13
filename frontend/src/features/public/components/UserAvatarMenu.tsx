@@ -116,13 +116,7 @@ export default function UserAvatarMenu() {
         {menuItems
           .filter((item) => item.show)
           .map((item) => (
-            <MenuItem
-              key={item.to}
-              component={RouterLink}
-              to={item.to}
-              onClick={handleClose}
-              sx={{ py: 1, gap: 1.5 }}
-            >
+            <MenuItem key={item.to} component={RouterLink} to={item.to} onClick={handleClose} sx={{ py: 1, gap: 1.5 }}>
               <ListItemIcon sx={{ minWidth: 24, color: 'primary.main' }}>{item.icon}</ListItemIcon>
               <ListItemText primary={intl.formatMessage({ id: item.id, defaultMessage: item.defaultMessage })} />
             </MenuItem>

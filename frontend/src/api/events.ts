@@ -1,5 +1,14 @@
 import axios from 'utils/axios';
-import { BankAccount, Category, CreateEventPayload, Event, EventDetail, EventSettings, PagedResponse, Province, PublishedEventUpdatePayload, Ward } from 'types/organizer';
+import {
+  Category,
+  CreateEventPayload,
+  Event,
+  EventDetail,
+  PagedResponse,
+  Province,
+  PublishedEventUpdatePayload,
+  Ward
+} from 'types/organizer';
 
 // ==============================|| EVENTS API ||============================== //
 

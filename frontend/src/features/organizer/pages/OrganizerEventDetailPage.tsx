@@ -10,17 +10,15 @@ import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Container from '@mui/material/Container';
 import Divider from '@mui/material/Divider';
-import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 
 // third-party
 import { useIntl } from 'react-intl';
-import { ArrowLeft2, Calendar1, Edit2, Location, Tag, Ticket } from 'iconsax-reactjs';
+import { ArrowLeft2, Calendar1, Edit2, Location, Ticket } from 'iconsax-reactjs';
 
 // project-imports
 import { getOrganizerEventDetail } from 'api/events';
-import { openSnackbar } from 'api/snackbar';
 import StatusBadge from 'features/admin/components/StatusBadge';
 import { EventStatus } from 'features/admin/types/admin';
 import { EventDetail } from 'types/organizer';

@@ -600,7 +600,6 @@
   "common.all": "All",
   "common.view": "View",
   "admin.payouts": "Payout approval",
-  "orderStatus.expired": "Expired",
   "createEvent.defaultFeePolicyTitle": "Default platform fee policy",
   "createEvent.defaultFeePolicyDescription": "These fees apply when you create the event. This policy is fixed and cannot be changed at this step.",
   "createEvent.defaultFeePolicyLoading": "Loading the default fee policy...",

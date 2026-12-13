@@ -114,7 +114,11 @@ export const createPayoutRequest = async (eventId: number, note?: string): Promi
   return response.data as Payout;
 };
 
-export const getMyPayoutRequests = async (params?: { status?: PayoutStatus; page?: number; size?: number }): Promise<PagedResponse<Payout>> => {
+export const getMyPayoutRequests = async (params?: {
+  status?: PayoutStatus;
+  page?: number;
+  size?: number;
+}): Promise<PagedResponse<Payout>> => {
   const response = await axios.get('/api/v1/organizer/payout-requests', { params });
   return response.data as PagedResponse<Payout>;
 };

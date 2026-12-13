@@ -72,9 +72,7 @@ export default function PaymentSuccessPage() {
 
     let cancelled = false;
     const remainingMilliseconds = expiresAt ? new Date(expiresAt).getTime() - Date.now() : undefined;
-    const delay = remainingMilliseconds === undefined
-      ? pollInterval
-      : Math.min(pollInterval, Math.max(100, remainingMilliseconds));
+    const delay = remainingMilliseconds === undefined ? pollInterval : Math.min(pollInterval, Math.max(100, remainingMilliseconds));
     const timer = window.setTimeout(async () => {
       try {
         const nextStatus = await getPaymentStatus(order.id);
@@ -140,24 +138,26 @@ export default function PaymentSuccessPage() {
               </Typography>
 
               {!isPaid && status.status === 'PENDING_PAYMENT' && instruction && (
-                 <Stack spacing={2} alignItems="center" sx={{ width: '100%' }}>
-                   <Typography color="text.secondary" textAlign="center">
+                <Stack spacing={2} alignItems="center" sx={{ width: '100%' }}>
+                  <Typography color="text.secondary" textAlign="center">
                     {intl.formatMessage({
                       id: 'paymentSuccess.instructions',
                       defaultMessage: 'Complete the transfer below. This page will update automatically after the payment is confirmed.'
-                     })}
-                   </Typography>
-                   {remainingSeconds !== undefined && (
-                     <Typography color={remainingSeconds <= 30 ? 'error.main' : 'warning.main'} fontWeight={700}>
-                       {intl.formatMessage(
-                         { id: 'paymentSuccess.timeRemaining', defaultMessage: 'Payment time remaining: {minutes}:{seconds}' },
-                         {
-                           minutes: Math.floor(remainingSeconds / 60).toString().padStart(2, '0'),
-                           seconds: (remainingSeconds % 60).toString().padStart(2, '0')
-                         }
-                       )}
-                     </Typography>
-                   )}
+                    })}
+                  </Typography>
+                  {remainingSeconds !== undefined && (
+                    <Typography color={remainingSeconds <= 30 ? 'error.main' : 'warning.main'} fontWeight={700}>
+                      {intl.formatMessage(
+                        { id: 'paymentSuccess.timeRemaining', defaultMessage: 'Payment time remaining: {minutes}:{seconds}' },
+                        {
+                          minutes: Math.floor(remainingSeconds / 60)
+                            .toString()
+                            .padStart(2, '0'),
+                          seconds: (remainingSeconds % 60).toString().padStart(2, '0')
+                        }
+                      )}
+                    </Typography>
+                  )}
 
                   <Box
                     sx={{

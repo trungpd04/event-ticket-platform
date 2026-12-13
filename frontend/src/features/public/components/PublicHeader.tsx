@@ -105,12 +105,7 @@ export default function PublicHeader() {
 
   return (
     <>
-      <AppBar
-        position="absolute"
-        color="transparent"
-        elevation={0}
-        sx={{ top: 0, left: 0, bgcolor: 'transparent', zIndex: 10 }}
-      >
+      <AppBar position="absolute" color="transparent" elevation={0} sx={{ top: 0, left: 0, bgcolor: 'transparent', zIndex: 10 }}>
         <Toolbar
           disableGutters
           sx={{

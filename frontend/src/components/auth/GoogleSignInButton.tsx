@@ -16,10 +16,7 @@ declare global {
     google?: {
       accounts: {
         id: {
-          initialize: (config: {
-            client_id: string;
-            callback: (response: GoogleCredentialResponse) => void;
-          }) => void;
+          initialize: (config: { client_id: string; callback: (response: GoogleCredentialResponse) => void }) => void;
           renderButton: (
             parent: HTMLElement,
             options: {

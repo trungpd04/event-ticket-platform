@@ -108,9 +108,7 @@ export default function PublishedEventUpdateForm({ detail, onSubmit, submitting 
                   getOptionLabel={(opt) => opt.name}
                   value={categories.find((c) => c.id === Number(categoryId)) || null}
                   onChange={(_, value) => setCategoryId(value ? value.id : '')}
-                  renderInput={(params) => (
-                    <TextField {...params} label={intl.formatMessage({ id: 'createEvent.category' })} />
-                  )}
+                  renderInput={(params) => <TextField {...params} label={intl.formatMessage({ id: 'createEvent.category' })} />}
                 />
               </Grid>
 
@@ -192,10 +190,7 @@ export default function PublishedEventUpdateForm({ detail, onSubmit, submitting 
               <Grid size={12}>
                 <FormControlLabel
                   control={
-                    <Switch
-                      checked={settings.isPublic}
-                      onChange={(e) => setSettings({ ...settings, isPublic: e.target.checked })}
-                    />
+                    <Switch checked={settings.isPublic} onChange={(e) => setSettings({ ...settings, isPublic: e.target.checked })} />
                   }
                   label={intl.formatMessage({ id: 'createEvent.publicEvent' })}
                 />

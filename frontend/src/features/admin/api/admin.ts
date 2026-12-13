@@ -66,7 +66,9 @@ export const updateFeePolicy = async (id: number, payload: Omit<FeePolicy, 'id'>
   return response.data as FeePolicy;
 };
 
-export const getEventUpdateRequests = async (params: { status?: string; page?: number; size?: number } = {}): Promise<PagedResponse<EventUpdateRequest>> => {
+export const getEventUpdateRequests = async (
+  params: { status?: string; page?: number; size?: number } = {}
+): Promise<PagedResponse<EventUpdateRequest>> => {
   const response = await axios.get('/api/v1/admin/event-update-requests', { params });
   return response.data as PagedResponse<EventUpdateRequest>;
 };

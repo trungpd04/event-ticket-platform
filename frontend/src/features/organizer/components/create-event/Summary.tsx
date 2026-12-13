@@ -1,4 +1,3 @@
-
 // material-ui
 import Chip from '@mui/material/Chip';
 import Divider from '@mui/material/Divider';
@@ -134,7 +133,6 @@ export default function Summary({ event, ticketTypes, settings, bankAccount, cre
           {intl.formatMessage({ id: 'createEvent.summary.branch' })}: {bankAccount.branch}
         </Typography>
       </Grid>
-
     </Grid>
   );
 }
