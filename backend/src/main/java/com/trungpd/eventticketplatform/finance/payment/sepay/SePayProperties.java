@@ -10,7 +10,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class SePayProperties {
 
     private boolean enabled;
-    private String apiKey;
     private String webhookSecret;
     private String accountNumber;
     private String bankCode;

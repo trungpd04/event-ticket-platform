@@ -21,14 +21,9 @@ public class SePayWebhookVerifier {
 
     public boolean verify(String rawPayload, String signatureHeader, String timestampHeader) {
         String webhookSecret = properties.getWebhookSecret();
-        String apiKey = properties.getApiKey();
 
         if (webhookSecret != null && !webhookSecret.isBlank()) {
             return verifyHmac(rawPayload, signatureHeader, timestampHeader, webhookSecret);
-        }
-
-        if (apiKey != null && !apiKey.isBlank()) {
-            return verifyApiKey(signatureHeader, apiKey);
         }
 
         log.warn("SePay webhook verification is not configured");
@@ -58,14 +53,6 @@ public class SePayWebhookVerifier {
 
         String expected = "sha256=" + hmacSha256(timestamp + "." + rawPayload, secret);
         return constantTimeEquals(expected, signatureHeader);
-    }
-
-    private boolean verifyApiKey(String authorizationHeader, String expectedApiKey) {
-        if (authorizationHeader == null) {
-            return false;
-        }
-        String expected = "Apikey " + expectedApiKey;
-        return constantTimeEquals(expected, authorizationHeader);
     }
 
     private String hmacSha256(String data, String secret) {

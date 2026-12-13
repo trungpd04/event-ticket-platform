@@ -73,7 +73,6 @@ services:
     secrets:
       - db_password
       - jwt_secret
-      - google_client_id
       - mail_username
       - mail_password
       - admin_email
@@ -120,9 +119,6 @@ secrets:
   jwt_secret:
     external: true
     name: ${JWT_SECRET_SECRET}
-  google_client_id:
-    external: true
-    name: ${GOOGLE_CLIENT_ID_SECRET}
   mail_username:
     external: true
     name: ${MAIL_USERNAME_SECRET}
