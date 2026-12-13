@@ -2,14 +2,13 @@ name: Deploy Test to Docker Swarm
 
 on:
   push:
-    branches:
-      - test
+    branches: [test]
 
 permissions:
   contents: read
   packages: write
+  id-token: write
 
-# Serialize test and prod deploys because both touch the shared edge stack.
 concurrency:
   group: deploy-swarm
   cancel-in-progress: false
@@ -21,13 +20,13 @@ jobs:
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
-      infra: ${{ steps.filter.outputs.infra }}
+      app_infra: ${{ steps.filter.outputs.app_infra }}
+      db_infra: ${{ steps.filter.outputs.db_infra }}
+      edge_infra: ${{ steps.filter.outputs.edge_infra }}
+      pipeline: ${{ steps.filter.outputs.pipeline }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Filter changed paths
-        id: filter
+      - uses: actions/checkout@v4
+      - id: filter
         uses: dorny/paths-filter@v3
         with:
           filters: |
@@ -35,255 +34,201 @@ jobs:
               - 'backend/**'
             frontend:
               - 'frontend/**'
-            infra:
+            app_infra:
               - 'nginx/nginx.swarm.test.conf'
-              - 'nginx/nginx.swarm.edge.conf'
               - 'docker-compose.swarm.test-app.yml'
+            db_infra:
               - 'docker-compose.swarm.test-db.yml'
+            edge_infra:
+              - 'nginx/nginx.swarm.edge.conf'
               - 'docker-compose.swarm.edge.yml'
+            pipeline:
+              - '.github/scripts/deploy-swarm.sh'
               - '.github/workflows/deploy-swarm-test.yml'
 
-  build-backend:
-    name: Build and push backend image
+  verify-backend:
+    name: Backend tests
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: chmod +x mvnw
+      - name: Run backend unit tests
+        run: ./mvnw --batch-mode test
 
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+  verify-frontend:
+    name: Frontend quality gates
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type-check and build
+        run: npm run build
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  build-backend:
+    name: Build and push backend image
+    needs: [changes, verify-backend]
+    if: needs.changes.outputs.backend == 'true' && needs.verify-backend.result == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
+          username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
+      - uses: docker/setup-buildx-action@v3
       - name: Build and push backend image
-        uses: docker/build-push-action@v5
+        id: build
+        uses: docker/build-push-action@v6
         with:
           context: ./backend
           file: ./backend/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.actor }}/event-ticket-be:test
-            ghcr.io/${{ github.actor }}/event-ticket-be:test-${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+            ghcr.io/${{ github.repository_owner }}/event-ticket-be:test-${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/event-ticket-be:candidate-${{ hashFiles('backend/**') }}
+          cache-from: type=gha,scope=backend-test
+          cache-to: type=gha,mode=max,scope=backend-test
+          provenance: mode=max
+          sbom: true
 
   build-frontend:
     name: Build and push frontend image
-    needs: changes
-    if: needs.changes.outputs.frontend == 'true'
+    needs: [changes, verify-frontend]
+    if: needs.changes.outputs.frontend == 'true' && needs.verify-frontend.result == 'success'
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
+          username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
+      - uses: docker/setup-buildx-action@v3
       - name: Build and push frontend image
-        uses: docker/build-push-action@v5
+        id: build
+        uses: docker/build-push-action@v6
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ github.actor }}/event-ticket-fe:test
-            ghcr.io/${{ github.actor }}/event-ticket-fe:test-${{ github.sha }}
-          build-args: |
-            VITE_APP_API_URL=https://test.letticket.live
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+            ghcr.io/${{ github.repository_owner }}/event-ticket-fe:test-${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/event-ticket-fe:candidate-${{ hashFiles('frontend/**') }}
+          build-args: VITE_APP_API_URL=/
+          cache-from: type=gha,scope=frontend-test
+          cache-to: type=gha,mode=max,scope=frontend-test
+          provenance: mode=max
+          sbom: true
 
   deploy:
-    name: Deploy test stack to Docker Swarm
-    needs: [changes, build-backend, build-frontend]
+    name: Deploy test and verify health
+    needs: [changes, verify-backend, verify-frontend, build-backend, build-frontend]
     if: |
       always() &&
       needs.changes.result == 'success' &&
       (needs.changes.outputs.backend == 'true' ||
        needs.changes.outputs.frontend == 'true' ||
-       needs.changes.outputs.infra == 'true') &&
-      needs.build-backend.result != 'failure' &&
-      needs.build-frontend.result != 'failure'
+       needs.changes.outputs.app_infra == 'true' ||
+       needs.changes.outputs.db_infra == 'true' ||
+       needs.changes.outputs.edge_infra == 'true' ||
+       needs.changes.outputs.pipeline == 'true') &&
+      (needs.verify-backend.result == 'success' || needs.verify-backend.result == 'skipped') &&
+      (needs.verify-frontend.result == 'success' || needs.verify-frontend.result == 'skipped') &&
+      (needs.build-backend.result == 'success' || needs.build-backend.result == 'skipped') &&
+      (needs.build-frontend.result == 'success' || needs.build-frontend.result == 'skipped')
     runs-on: ubuntu-latest
+    environment: test
     env:
+      DEPLOY_ENV: test
       BACKEND_CHANGED: ${{ needs.changes.outputs.backend }}
       FRONTEND_CHANGED: ${{ needs.changes.outputs.frontend }}
-      GIT_SHA: ${{ github.sha }}
-      GHCR_OWNER: ${{ github.actor }}
+      APP_INFRA_CHANGED: ${{ needs.changes.outputs.app_infra }}
+      DB_INFRA_CHANGED: ${{ needs.changes.outputs.db_infra }}
+      EDGE_INFRA_CHANGED: ${{ needs.changes.outputs.edge_infra }}
+      BACKEND_IMAGE: ghcr.io/${{ github.repository_owner }}/event-ticket-be@${{ needs.build-backend.outputs.digest }}
+      FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/event-ticket-fe@${{ needs.build-frontend.outputs.digest }}
+      GHCR_OWNER: ${{ github.repository_owner }}
+      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      SWARM_ADVERTISE_ADDR: ${{ secrets.SSH_HOST }}
+      DB_PASSWORD_VALUE: ${{ secrets.DB_PASSWORD_TEST }}
+      JWT_SECRET_VALUE: ${{ secrets.JWT_SECRET_TEST }}
+      MAIL_USERNAME_VALUE: ${{ secrets.MAIL_USERNAME }}
+      MAIL_PASSWORD_VALUE: ${{ secrets.MAIL_PASSWORD }}
+      ADMIN_EMAIL_VALUE: ${{ secrets.ADMIN_EMAIL }}
+      ADMIN_PASSWORD_VALUE: ${{ secrets.ADMIN_PASSWORD }}
+      CLOUDINARY_CLOUD_NAME_VALUE: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+      CLOUDINARY_API_KEY_VALUE: ${{ secrets.CLOUDINARY_API_KEY }}
+      CLOUDINARY_API_SECRET_VALUE: ${{ secrets.CLOUDINARY_API_SECRET }}
+      SEPAY_API_KEY_VALUE: ${{ secrets.SEPAY_API_KEY }}
+      SEPAY_WEBHOOK_SECRET_VALUE: ${{ secrets.SEPAY_WEBHOOK_SECRET }}
+      SEPAY_ACCOUNT_NUMBER_VALUE: ${{ secrets.SEPAY_ACCOUNT_NUMBER }}
+      SEPAY_BANK_CODE_VALUE: ${{ secrets.SEPAY_BANK_CODE }}
+      SEPAY_PAYMENT_PREFIX_VALUE: ${{ secrets.SEPAY_PAYMENT_PREFIX }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Copy test stack files to server
+      - uses: actions/checkout@v4
+      - name: Copy test manifests and proxy configuration
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           password: ${{ secrets.SSH_PASSWORD }}
-          source: "docker-compose.swarm.test-app.yml,docker-compose.swarm.test-db.yml,nginx/nginx.swarm.test.conf"
-          target: "/home/event-ticket/event-ticket-configuration/test"
-
-      - name: Copy edge stack files to server
+          source: docker-compose.swarm.test-app.yml,docker-compose.swarm.test-db.yml,nginx/nginx.swarm.test.conf
+          target: /home/event-ticket/event-ticket-configuration/test
+      - name: Copy shared edge configuration
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           password: ${{ secrets.SSH_PASSWORD }}
-          source: "docker-compose.swarm.edge.yml,nginx/nginx.swarm.edge.conf"
-          target: "/home/event-ticket/event-ticket-configuration/edge"
-
-      - name: Deploy test stack to Docker Swarm
+          source: docker-compose.swarm.edge.yml,nginx/nginx.swarm.edge.conf
+          target: /home/event-ticket/event-ticket-configuration/edge
+      - name: Copy deployment script
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.SSH_PASSWORD }}
+          source: .github/scripts/deploy-swarm.sh
+          target: /home/event-ticket/event-ticket-configuration
+      - name: Deploy and wait for Swarm convergence
         uses: appleboy/ssh-action@v1
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           password: ${{ secrets.SSH_PASSWORD }}
-          envs: BACKEND_CHANGED,FRONTEND_CHANGED,GIT_SHA,GHCR_OWNER
-          script: |
-            set -e
-            cd /home/event-ticket/event-ticket-configuration/test
-
-            # Login GitHub Container Registry
-            echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
-
-            # Ensure Docker Swarm is initialized
-            docker swarm init --advertise-addr ${{ secrets.SSH_HOST }} || true
-
-            # Prepare secrets directory
-            rm -rf /home/event-ticket/secrets/test
-            mkdir -p /home/event-ticket/secrets/test
-
-            # Write secrets
-            echo '${{ secrets.DB_PASSWORD_TEST }}' > /home/event-ticket/secrets/test/db_password
-            echo '${{ secrets.JWT_SECRET_TEST }}' > /home/event-ticket/secrets/test/jwt_secret
-            echo '${{ secrets.MAIL_USERNAME }}' > /home/event-ticket/secrets/test/mail_username
-            echo '${{ secrets.MAIL_PASSWORD }}' > /home/event-ticket/secrets/test/mail_password
-            echo '${{ secrets.ADMIN_EMAIL }}' > /home/event-ticket/secrets/test/admin_email
-            echo '${{ secrets.ADMIN_PASSWORD }}' > /home/event-ticket/secrets/test/admin_password
-             echo '${{ secrets.CLOUDINARY_CLOUD_NAME }}' > /home/event-ticket/secrets/test/cloudinary_cloud_name
-             echo '${{ secrets.CLOUDINARY_API_KEY }}' > /home/event-ticket/secrets/test/cloudinary_api_key
-             echo '${{ secrets.CLOUDINARY_API_SECRET }}' > /home/event-ticket/secrets/test/cloudinary_api_secret
-             echo '${{ secrets.SEPAY_API_KEY }}' > /home/event-ticket/secrets/test/sepay_api_key
-             echo '${{ secrets.SEPAY_WEBHOOK_SECRET }}' > /home/event-ticket/secrets/test/sepay_webhook_secret
-             echo '${{ secrets.SEPAY_ACCOUNT_NUMBER }}' > /home/event-ticket/secrets/test/sepay_account_number
-             echo '${{ secrets.SEPAY_BANK_CODE }}' > /home/event-ticket/secrets/test/sepay_bank_code
-             echo '${{ secrets.SEPAY_PAYMENT_PREFIX }}' > /home/event-ticket/secrets/test/sepay_payment_prefix
-
-            # Copy SSL certificates to secrets directory
-            cp /home/event-ticket/event-ticket-configuration/test/ssl/test.letticket.live.crt /home/event-ticket/secrets/test/
-            cp /home/event-ticket/event-ticket-configuration/test/ssl/test.letticket.live.key /home/event-ticket/secrets/test/
-
-            # One-time migration: remove the legacy combined stack (nginx + app + db)
-            # if it still exists. Named volumes are external, so data survives.
-            if docker stack ls --format '{{.Name}}' | grep -qx 'event-ticket-test'; then
-              echo "Removing legacy combined stack event-ticket-test ..."
-              docker stack rm event-ticket-test
-              for i in $(seq 1 30); do
-                if ! docker stack ls --format '{{.Name}}' | grep -qx 'event-ticket-test'; then
-                  break
-                fi
-                sleep 2
-              done
-            fi
-
-            wait_port_free() {
-              port="$1"
-              for i in $(seq 1 60); do
-                if ! ss -ltn 2>/dev/null | grep -q ":$port "; then
-                  echo "Port $port is free"
-                  return 0
-                fi
-                echo "Waiting for port $port to be released (attempt $i/60) ..."
-                sleep 2
-              done
-              echo "ERROR: port $port is still in use. Current listeners:"
-              ss -ltnp 2>/dev/null | grep ":$port " || true
-              echo "Docker containers publishing this port:"
-              docker ps -a --filter "publish=$port" --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' || true
-              return 1
-            }
-
-            # Both overlay networks are shared infrastructure, created here so
-            # the DB, app and edge stacks can all reference them as external.
-            for net in event-ticket-network-test event-ticket-network-prod; do
-              if ! docker network inspect "$net" >/dev/null 2>&1; then
-                echo "Creating overlay network $net ..."
-                docker network create --driver overlay --attachable "$net"
-              fi
-            done
-
-            # Ensure the external database volume exists (data is preserved).
-            if ! docker volume inspect event-ticket-configuration_postgres_test_data >/dev/null 2>&1; then
-              docker volume create event-ticket-configuration_postgres_test_data
-            fi
-
-            # Resolve immutable image refs. Changed components use the new
-            # git-SHA tag; unchanged components keep the image currently running.
-            SHORT_SHA="$GIT_SHA"
-            if [ "$BACKEND_CHANGED" = "true" ]; then
-              BE_IMAGE="ghcr.io/$GHCR_OWNER/event-ticket-be:test-$SHORT_SHA"
-            else
-              BE_IMAGE="$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' event-ticket-test-app_backend 2>/dev/null || true)"
-              [ -n "$BE_IMAGE" ] || BE_IMAGE="ghcr.io/$GHCR_OWNER/event-ticket-be:test"
-            fi
-            if [ "$FRONTEND_CHANGED" = "true" ]; then
-              FE_IMAGE="ghcr.io/$GHCR_OWNER/event-ticket-fe:test-$SHORT_SHA"
-            else
-              FE_IMAGE="$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' event-ticket-test-app_frontend 2>/dev/null || true)"
-              [ -n "$FE_IMAGE" ] || FE_IMAGE="ghcr.io/$GHCR_OWNER/event-ticket-fe:test"
-            fi
-            export BE_IMAGE FE_IMAGE
-            echo "Backend image:  $BE_IMAGE"
-            echo "Frontend image: $FE_IMAGE"
-
-            # Deploy the database stack first (internal PostgreSQL, external data volume).
-            docker stack deploy -c docker-compose.swarm.test-db.yml event-ticket-test-db --with-registry-auth
-
-            # Provide a localhost-only administration tunnel without sudo.
-            # The tunnel joins the attachable overlay and forwards to the DB
-            # service; the database itself has no published Swarm port.
-            docker rm -f event-ticket-test-pg-local 2>/dev/null || true
-            docker run -d --restart unless-stopped --name event-ticket-test-pg-local \
-              --network event-ticket-network-test \
-              -p 127.0.0.1:5433:5432 \
-              alpine/socat \
-              TCP-LISTEN:5432,fork,reuseaddr TCP:event-ticket-test-db_postgres:5432
-
-            # Deploy the application stack (HTTP only, no host ports).
-            envsubst < docker-compose.swarm.test-app.yml > docker-compose.swarm.test-app.rendered.yml
-            docker stack deploy -c docker-compose.swarm.test-app.rendered.yml event-ticket-test-app --with-registry-auth
-            rm -f docker-compose.swarm.test-app.rendered.yml
-
-            # The edge stack needs public ports 80/443. On the very first deploy
-            # another stack (for example a not-yet-migrated prod-app) may still
-            # hold them; wait and then fail with diagnostics. On later deploys
-            # the edge itself owns the ports, so skip the wait.
-            if ! docker stack ls --format '{{.Name}}' | grep -qx 'event-ticket-edge'; then
-              wait_port_free 80
-              wait_port_free 443
-            fi
-
-            # Deploy the shared edge gateway last.
-            cd /home/event-ticket/event-ticket-configuration/edge
-            docker stack deploy -c docker-compose.swarm.edge.yml event-ticket-edge --with-registry-auth
-
-            # Force recreate nginx services so they re-read bind-mounted config.
-            docker service update --force event-ticket-test-app_nginx
-            docker service update --force event-ticket-edge_nginx
-
-            # Show services
-            docker service ls
+          envs: DEPLOY_ENV,BACKEND_CHANGED,FRONTEND_CHANGED,APP_INFRA_CHANGED,DB_INFRA_CHANGED,EDGE_INFRA_CHANGED,BACKEND_IMAGE,FRONTEND_IMAGE,GHCR_OWNER,GHCR_TOKEN,SWARM_ADVERTISE_ADDR,DB_PASSWORD_VALUE,JWT_SECRET_VALUE,MAIL_USERNAME_VALUE,MAIL_PASSWORD_VALUE,ADMIN_EMAIL_VALUE,ADMIN_PASSWORD_VALUE,CLOUDINARY_CLOUD_NAME_VALUE,CLOUDINARY_API_KEY_VALUE,CLOUDINARY_API_SECRET_VALUE,SEPAY_API_KEY_VALUE,SEPAY_WEBHOOK_SECRET_VALUE,SEPAY_ACCOUNT_NUMBER_VALUE,SEPAY_BANK_CODE_VALUE,SEPAY_PAYMENT_PREFIX_VALUE
+          command_timeout: 20m
+          script: sh /home/event-ticket/event-ticket-configuration/.github/scripts/deploy-swarm.sh
+      - name: Public smoke tests
+        run: |
+          curl --fail --show-error --silent --retry 12 --retry-all-errors --retry-delay 5 https://test.letticket.live/actuator/health
+          curl --fail --show-error --silent --retry 6 --retry-all-errors --retry-delay 5 --output /dev/null https://test.letticket.live/

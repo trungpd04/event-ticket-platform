@@ -58,4 +58,5 @@ volumes:
 
 secrets:
   db_password:
-    file: /home/event-ticket/secrets/test/db_password
+    external: true
+    name: ${DB_PASSWORD_SECRET}
