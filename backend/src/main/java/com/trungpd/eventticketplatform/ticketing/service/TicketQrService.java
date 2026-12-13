@@ -98,7 +98,7 @@ public class TicketQrService {
             log.warn("QR token expired for event {}", event.getId());
             throw new BusinessException("error.checkin.event-not-ongoing");
         } catch (Exception e) {
-            log.warn("Invalid QR signature for event {}", event.getId(), e);
+            log.warn("Invalid QR signature for event {}: {}", event.getId(), e.getMessage());
             throw new BusinessException("error.checkin.invalid-signature");
         }
     }
