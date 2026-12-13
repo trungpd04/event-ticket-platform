@@ -39,10 +39,17 @@ services:
         delay: 5s
         order: stop-first
         failure_action: rollback
+        monitor: 30s
+        max_failure_ratio: 0
       restart_policy:
         condition: any
         delay: 5s
         max_attempts: 3
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     networks:
       - event-ticket-network-test
       - event-ticket-network-prod

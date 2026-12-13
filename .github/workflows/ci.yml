@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, test, prod]
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      deployment: ${{ steps.filter.outputs.deployment }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+            frontend:
+              - 'frontend/**'
+            deployment:
+              - '.github/**'
+              - 'docker-compose.swarm.*.yml'
+              - 'nginx/nginx.swarm.*.conf'
+
+  backend:
+    name: Backend unit tests
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: chmod +x mvnw
+      - run: ./mvnw --batch-mode test
+
+  frontend:
+    name: Frontend lint, type-check, build and audit
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  deployment:
+    name: Validate Swarm deployment files
+    needs: changes
+    if: needs.changes.outputs.deployment == 'true'
+    runs-on: ubuntu-latest
+    env:
+      BE_IMAGE: example.invalid/backend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      FE_IMAGE: example.invalid/frontend@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      DB_PASSWORD_SECRET: ci-db-password
+      JWT_SECRET_SECRET: ci-jwt-secret
+      GOOGLE_CLIENT_ID_SECRET: ci-google-client-id
+      MAIL_USERNAME_SECRET: ci-mail-username
+      MAIL_PASSWORD_SECRET: ci-mail-password
+      ADMIN_EMAIL_SECRET: ci-admin-email
+      ADMIN_PASSWORD_SECRET: ci-admin-password
+      CLOUDINARY_CLOUD_NAME_SECRET: ci-cloudinary-cloud-name
+      CLOUDINARY_API_KEY_SECRET: ci-cloudinary-api-key
+      CLOUDINARY_API_SECRET_SECRET: ci-cloudinary-api-secret
+      SEPAY_API_KEY_SECRET: ci-sepay-api-key
+      SEPAY_WEBHOOK_SECRET_SECRET: ci-sepay-webhook-secret
+      SEPAY_ACCOUNT_NUMBER_SECRET: ci-sepay-account-number
+      SEPAY_BANK_CODE_SECRET: ci-sepay-bank-code
+      SEPAY_PAYMENT_PREFIX_SECRET: ci-sepay-payment-prefix
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate deployment script syntax
+        run: sh -n .github/scripts/deploy-swarm.sh
+      - name: Render test application stack
+        run: docker compose -f docker-compose.swarm.test-app.yml config --quiet
+      - name: Render production application stack
+        run: docker compose -f docker-compose.swarm.prod-app.yml config --quiet
+      - name: Validate database and edge stacks
+        run: |
+          docker compose -f docker-compose.swarm.test-db.yml config --quiet
+          docker compose -f docker-compose.swarm.prod-db.yml config --quiet
+          docker compose -f docker-compose.swarm.edge.yml config --quiet
+
+  quality-gate:
+    name: Required quality gate
+    if: always()
+    needs: [changes, backend, frontend, deployment]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every applicable check to pass
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          DEPLOYMENT_RESULT: ${{ needs.deployment.result }}
+        run: |
+          test "$CHANGES_RESULT" = success
+          test "$BACKEND_RESULT" = success -o "$BACKEND_RESULT" = skipped
+          test "$FRONTEND_RESULT" = success -o "$FRONTEND_RESULT" = skipped
+          test "$DEPLOYMENT_RESULT" = success -o "$DEPLOYMENT_RESULT" = skipped

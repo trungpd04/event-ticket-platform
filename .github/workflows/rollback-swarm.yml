@@ -1,0 +1,60 @@
+name: Roll back Docker Swarm application
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to roll back
+        required: true
+        type: choice
+        options: [test, prod]
+      backend_image:
+        description: Optional backend image in ghcr.io/...@sha256:... form
+        required: false
+        type: string
+      frontend_image:
+        description: Optional frontend image in ghcr.io/...@sha256:... form
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: deploy-swarm
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment == 'prod' && 'production' || 'test' }}
+    env:
+      DEPLOY_ENV: ${{ inputs.environment }}
+      BACKEND_IMAGE: ${{ inputs.backend_image }}
+      FRONTEND_IMAGE: ${{ inputs.frontend_image }}
+      GHCR_OWNER: ${{ github.repository_owner }}
+      GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy rollback script
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.SSH_PASSWORD }}
+          source: .github/scripts/rollback-swarm.sh
+          target: /home/event-ticket/event-ticket-configuration
+      - name: Roll back selected services and wait for convergence
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.SSH_PASSWORD }}
+          envs: DEPLOY_ENV,BACKEND_IMAGE,FRONTEND_IMAGE,GHCR_OWNER,GHCR_TOKEN
+          command_timeout: 15m
+          script: sh /home/event-ticket/event-ticket-configuration/.github/scripts/rollback-swarm.sh
+      - name: Public smoke test
+        env:
+          BASE_URL: ${{ inputs.environment == 'prod' && 'https://letticket.live' || 'https://test.letticket.live' }}
+        run: curl --fail --show-error --silent --retry 12 --retry-all-errors --retry-delay 5 "$BASE_URL/actuator/health"
