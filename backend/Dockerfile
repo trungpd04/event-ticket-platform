@@ -4,7 +4,13 @@ WORKDIR /app
 
 COPY pom.xml ./
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn dependency:go-offline -B
+    for attempt in 1 2 3 4; do \
+      mvn dependency:go-offline -B && break; \
+      if [ "$attempt" -eq 4 ]; then exit 1; fi; \
+      delay=$((attempt * 15)); \
+      echo "Maven Central request failed; retrying in ${delay}s (attempt ${attempt}/4)"; \
+      sleep "$delay"; \
+    done
 
 COPY src ./src
 RUN --mount=type=cache,target=/root/.m2 \
