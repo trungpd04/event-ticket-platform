@@ -64,7 +64,7 @@ printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_OWNER" --password-std
 if [ -n "${BACKEND_IMAGE-}" ]; then
   validate_image "$BACKEND_IMAGE" be
   backend_service="${app_stack}_backend"
-  docker service update --detach=true --with-registry-auth --image "$BACKEND_IMAGE" "$backend_service"
+  docker service update --with-registry-auth --image "$BACKEND_IMAGE" "$backend_service"
   sleep 2
   wait_for_service "$backend_service"
 fi
@@ -72,7 +72,7 @@ fi
 if [ -n "${FRONTEND_IMAGE-}" ]; then
   validate_image "$FRONTEND_IMAGE" fe
   frontend_service="${app_stack}_frontend"
-  docker service update --detach=true --with-registry-auth --image "$FRONTEND_IMAGE" "$frontend_service"
+  docker service update --with-registry-auth --image "$FRONTEND_IMAGE" "$frontend_service"
   sleep 2
   wait_for_service "$frontend_service"
 fi
