@@ -170,7 +170,7 @@ if [ "$DB_INFRA_CHANGED" = "true" ] || ! service_exists "$db_service"; then
   rendered_db_manifest=$(mktemp "$config_dir/${db_manifest}.rendered.XXXXXX")
   trap 'rm -f "$rendered_db_manifest"' EXIT HUP INT TERM
   envsubst '${DB_PASSWORD_SECRET}' < "$config_dir/$db_manifest" > "$rendered_db_manifest"
-  docker stack deploy --detach=true -c "$rendered_db_manifest" "$db_stack" --with-registry-auth
+  docker stack deploy -c "$rendered_db_manifest" "$db_stack" --with-registry-auth
   rm -f "$rendered_db_manifest"
   trap - EXIT HUP INT TERM
   sleep 2
@@ -210,7 +210,7 @@ if [ "$BACKEND_CHANGED" = "true" ] || [ "$FRONTEND_CHANGED" = "true" ] || [ "$AP
   rendered_manifest=$(mktemp "$config_dir/${app_manifest}.rendered.XXXXXX")
   trap 'rm -f "$rendered_manifest"' EXIT HUP INT TERM
   envsubst '${BE_IMAGE} ${FE_IMAGE} ${DB_PASSWORD_SECRET} ${JWT_SECRET_SECRET} ${MAIL_USERNAME_SECRET} ${MAIL_PASSWORD_SECRET} ${ADMIN_EMAIL_SECRET} ${ADMIN_PASSWORD_SECRET} ${CLOUDINARY_CLOUD_NAME_SECRET} ${CLOUDINARY_API_KEY_SECRET} ${CLOUDINARY_API_SECRET_SECRET} ${SEPAY_WEBHOOK_SECRET_SECRET} ${SEPAY_ACCOUNT_NUMBER_SECRET} ${SEPAY_BANK_CODE_SECRET} ${SEPAY_PAYMENT_PREFIX_SECRET}' < "$config_dir/$app_manifest" > "$rendered_manifest"
-  docker stack deploy --detach=true -c "$rendered_manifest" "$app_stack" --with-registry-auth
+  docker stack deploy -c "$rendered_manifest" "$app_stack" --with-registry-auth
   rm -f "$rendered_manifest"
   trap - EXIT HUP INT TERM
 
@@ -219,7 +219,7 @@ if [ "$BACKEND_CHANGED" = "true" ] || [ "$FRONTEND_CHANGED" = "true" ] || [ "$AP
   wait_for_service "$frontend_service"
   wait_for_service "$app_nginx_service"
   if [ "$APP_INFRA_CHANGED" = "true" ]; then
-    docker service update --detach=true --force "$app_nginx_service"
+    docker service update --force "$app_nginx_service"
     sleep 2
     wait_for_service "$app_nginx_service"
   fi
@@ -231,11 +231,11 @@ if [ "$EDGE_INFRA_CHANGED" = "true" ]; then
 fi
 
 if [ "$EDGE_INFRA_CHANGED" = "true" ] || ! service_exists "$edge_service"; then
-  docker stack deploy --detach=true -c "$edge_dir/docker-compose.swarm.edge.yml" "$edge_stack" --with-registry-auth
+  docker stack deploy -c "$edge_dir/docker-compose.swarm.edge.yml" "$edge_stack" --with-registry-auth
   sleep 2
   wait_for_service "$edge_service"
   if [ "$EDGE_INFRA_CHANGED" = "true" ]; then
-    docker service update --detach=true --force "$edge_service"
+    docker service update --force "$edge_service"
     sleep 2
     wait_for_service "$edge_service"
   fi
