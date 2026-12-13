@@ -38,15 +38,45 @@ export default function CheckerForm({ open, onClose, onSubmit }: CheckerFormProp
       <form onSubmit={handleSubmit}>
         <DialogContent>
           <Stack spacing={2} mt={1}>
-            <TextField label={intl.formatMessage({ id: 'admin.checkers.fullName' })} value={form.fullName} onChange={(e) => update('fullName', e.target.value)} required fullWidth />
-            <TextField type="email" label={intl.formatMessage({ id: 'admin.checkers.email' })} value={form.email} onChange={(e) => update('email', e.target.value)} required fullWidth />
-            <TextField type="password" label={intl.formatMessage({ id: 'admin.checkers.password' })} value={form.password} onChange={(e) => update('password', e.target.value)} inputProps={{ minLength: 8 }} required fullWidth />
-            <TextField label={intl.formatMessage({ id: 'admin.checkers.phone' })} value={form.phone} onChange={(e) => update('phone', e.target.value)} fullWidth />
+            <TextField
+              label={intl.formatMessage({ id: 'admin.checkers.fullName' })}
+              value={form.fullName}
+              onChange={(e) => update('fullName', e.target.value)}
+              required
+              fullWidth
+            />
+            <TextField
+              type="email"
+              label={intl.formatMessage({ id: 'admin.checkers.email' })}
+              value={form.email}
+              onChange={(e) => update('email', e.target.value)}
+              required
+              fullWidth
+            />
+            <TextField
+              type="password"
+              label={intl.formatMessage({ id: 'admin.checkers.password' })}
+              value={form.password}
+              onChange={(e) => update('password', e.target.value)}
+              inputProps={{ minLength: 8 }}
+              required
+              fullWidth
+            />
+            <TextField
+              label={intl.formatMessage({ id: 'admin.checkers.phone' })}
+              value={form.phone}
+              onChange={(e) => update('phone', e.target.value)}
+              fullWidth
+            />
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleClose} color="secondary">{intl.formatMessage({ id: 'admin.common.cancel' })}</Button>
-          <Button type="submit" variant="contained">{intl.formatMessage({ id: 'admin.common.save' })}</Button>
+          <Button onClick={handleClose} color="secondary">
+            {intl.formatMessage({ id: 'admin.common.cancel' })}
+          </Button>
+          <Button type="submit" variant="contained">
+            {intl.formatMessage({ id: 'admin.common.save' })}
+          </Button>
         </DialogActions>
       </form>
     </Dialog>

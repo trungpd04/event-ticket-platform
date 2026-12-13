@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 // material-ui
@@ -37,27 +37,30 @@ export default function MyOrdersPage() {
   const [loading, setLoading] = useState(false);
   const [payingOrderId, setPayingOrderId] = useState<number | null>(null);
 
-  const load = async (currentPage: number) => {
-    setLoading(true);
-    try {
-      const response = await getMyOrders({ page: currentPage, size: PAGE_SIZE });
-      setOrders(response.content);
-      setTotalPages(response.totalPages);
-    } catch {
-      openSnackbar({
-        open: true,
-        message: intl.formatMessage({ id: 'myOrders.loadError', defaultMessage: 'Failed to load orders.' }),
-        variant: 'alert',
-        alert: { color: 'error' }
-      } as any);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const load = useCallback(
+    async (currentPage: number) => {
+      setLoading(true);
+      try {
+        const response = await getMyOrders({ page: currentPage, size: PAGE_SIZE });
+        setOrders(response.content);
+        setTotalPages(response.totalPages);
+      } catch {
+        openSnackbar({
+          open: true,
+          message: intl.formatMessage({ id: 'myOrders.loadError', defaultMessage: 'Failed to load orders.' }),
+          variant: 'alert',
+          alert: { color: 'error' }
+        } as any);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [intl]
+  );
 
   useEffect(() => {
     load(page);
-  }, [page, intl]);
+  }, [load, page]);
 
   const handleCancel = async (orderId: number) => {
     try {
@@ -167,7 +170,13 @@ export default function MyOrdersPage() {
                         <Typography variant="h6" fontWeight={800} color="primary.main" sx={{ flexShrink: 0 }}>
                           {formatCurrency(order.finalAmount, intl.locale)}
                         </Typography>
-                        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}>
+                        <Stack
+                          direction="row"
+                          spacing={1}
+                          flexWrap="wrap"
+                          useFlexGap
+                          sx={{ justifyContent: { xs: 'flex-start', sm: 'flex-end' } }}
+                        >
                           {order.status === 'PENDING_PAYMENT' && (
                             <>
                               <Button
@@ -203,7 +212,13 @@ export default function MyOrdersPage() {
 
             {totalPages > 1 && (
               <Stack alignItems="center" mt={3}>
-                <Pagination count={totalPages} page={page + 1} onChange={(_, value) => setPage(value - 1)} color="primary" shape="rounded" />
+                <Pagination
+                  count={totalPages}
+                  page={page + 1}
+                  onChange={(_, value) => setPage(value - 1)}
+                  color="primary"
+                  shape="rounded"
+                />
               </Stack>
             )}
           </>

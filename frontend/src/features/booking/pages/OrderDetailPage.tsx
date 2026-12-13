@@ -175,10 +175,7 @@ export default function OrderDetailPage() {
     }
   };
 
-  const venue = useMemo(
-    () => (event ? formatLocation(event.location, event.ward?.name, event.province?.name) : ''),
-    [event]
-  );
+  const venue = useMemo(() => (event ? formatLocation(event.location, event.ward?.name, event.province?.name) : ''), [event]);
 
   if (loading) {
     return (
@@ -214,11 +211,7 @@ export default function OrderDetailPage() {
   return (
     <Box sx={{ bgcolor: 'background.default', pt: { xs: 10, sm: 11, md: 14 }, pb: { xs: 6, md: 10 } }}>
       <Container maxWidth="lg">
-        <Button
-          startIcon={<ArrowLeft2 size={18} />}
-          onClick={() => navigate('/my-orders')}
-          sx={{ mb: 2, color: 'text.secondary' }}
-        >
+        <Button startIcon={<ArrowLeft2 size={18} />} onClick={() => navigate('/my-orders')} sx={{ mb: 2, color: 'text.secondary' }}>
           {intl.formatMessage({ id: 'orderDetail.backToOrders', defaultMessage: 'Back to my orders' })}
         </Button>
 
@@ -363,8 +356,7 @@ export default function OrderDetailPage() {
                               )}
                             </Box>
                             <Typography fontWeight={700} textAlign="center" sx={{ overflowWrap: 'anywhere' }}>
-                              {ticket.ticketTypeName ||
-                                intl.formatMessage({ id: 'orderDetail.ticket', defaultMessage: 'Ticket' })}
+                              {ticket.ticketTypeName || intl.formatMessage({ id: 'orderDetail.ticket', defaultMessage: 'Ticket' })}
                             </Typography>
                             <Typography variant="caption" color="text.secondary">
                               #{ticket.id}
@@ -388,13 +380,7 @@ export default function OrderDetailPage() {
                     </Stack>
 
                     {order.items.map((item) => (
-                      <Stack
-                        key={item.ticketTypeId}
-                        direction="row"
-                        justifyContent="space-between"
-                        alignItems="center"
-                        spacing={2}
-                      >
+                      <Stack key={item.ticketTypeId} direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
                         <Box sx={{ minWidth: 0 }}>
                           <Typography fontWeight={700} sx={{ overflowWrap: 'anywhere' }}>
                             {item.ticketTypeName}
@@ -431,10 +417,7 @@ export default function OrderDetailPage() {
                       label={intl.formatMessage({ id: 'orderDetail.orderCode', defaultMessage: 'Order code' })}
                       value={order.orderCode}
                     />
-                    <InfoRow
-                      label={intl.formatMessage({ id: 'orderDetail.orderId', defaultMessage: 'Order ID' })}
-                      value={`#${order.id}`}
-                    />
+                    <InfoRow label={intl.formatMessage({ id: 'orderDetail.orderId', defaultMessage: 'Order ID' })} value={`#${order.id}`} />
                     {order.paidAt && (
                       <InfoRow
                         label={intl.formatMessage({ id: 'orderDetail.paidAt', defaultMessage: 'Paid at' })}
@@ -480,9 +463,7 @@ export default function OrderDetailPage() {
                   <Divider />
 
                   <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
-                    <Typography fontWeight={700}>
-                      {intl.formatMessage({ id: 'checkout.total', defaultMessage: 'Total' })}
-                    </Typography>
+                    <Typography fontWeight={700}>{intl.formatMessage({ id: 'checkout.total', defaultMessage: 'Total' })}</Typography>
                     <Typography variant="h4" fontWeight={800} color="primary.main" sx={{ flexShrink: 0 }}>
                       {formatCurrency(order.finalAmount, intl.locale)}
                     </Typography>
@@ -502,13 +483,7 @@ export default function OrderDetailPage() {
                           ? intl.formatMessage({ id: 'checkout.processing', defaultMessage: 'Processing...' })
                           : intl.formatMessage({ id: 'orderDetail.payNow', defaultMessage: 'Pay now' })}
                       </Button>
-                      <Button
-                        variant="outlined"
-                        color="error"
-                        fullWidth
-                        disabled={cancelling}
-                        onClick={handleCancel}
-                      >
+                      <Button variant="outlined" color="error" fullWidth disabled={cancelling} onClick={handleCancel}>
                         {cancelling
                           ? intl.formatMessage({ id: 'checkout.processing', defaultMessage: 'Processing...' })
                           : intl.formatMessage({ id: 'myOrders.cancel', defaultMessage: 'Cancel order' })}

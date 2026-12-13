@@ -105,11 +105,23 @@ export default function SearchWidget() {
               <Typography variant="caption" color="text.secondary">
                 {intl.formatMessage({ id: 'search.when', defaultMessage: 'When' })}
               </Typography>
-              <EventInput type="date" value={when} onChange={(event) => setWhen(event.target.value)} onKeyDown={handleKeyDown} sx={inputSx} />
+              <EventInput
+                type="date"
+                value={when}
+                onChange={(event) => setWhen(event.target.value)}
+                onKeyDown={handleKeyDown}
+                sx={inputSx}
+              />
             </Box>
           </Stack>
         </Stack>
-        <EventButton variant="contained" color="primary" startIcon={<SearchNormal1 size={18} />} sx={{ minWidth: 120, height: 48 }} onClick={handleSearch}>
+        <EventButton
+          variant="contained"
+          color="primary"
+          startIcon={<SearchNormal1 size={18} />}
+          sx={{ minWidth: 120, height: 48 }}
+          onClick={handleSearch}
+        >
           {intl.formatMessage({ id: 'search.button', defaultMessage: 'Search' })}
         </EventButton>
       </Stack>

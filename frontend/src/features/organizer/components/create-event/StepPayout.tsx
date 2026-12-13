@@ -74,12 +74,7 @@ export default function StepPayout({ values, setValues, touched, errors }: StepP
                   </Typography>
                 </Stack>
                 {!feeLoading && feePolicy && (
-                  <Chip
-                    label={feePolicy.name}
-                    color="primary"
-                    variant="outlined"
-                    sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }}
-                  />
+                  <Chip label={feePolicy.name} color="primary" variant="outlined" sx={{ alignSelf: { xs: 'flex-start', sm: 'center' } }} />
                 )}
               </Stack>
 
@@ -133,14 +128,10 @@ export default function StepPayout({ values, setValues, touched, errors }: StepP
                   </Stack>
                 </>
               ) : (
-                <Alert severity="warning">
-                  {intl.formatMessage({ id: 'createEvent.defaultFeePolicyUnavailable' })}
-                </Alert>
+                <Alert severity="warning">{intl.formatMessage({ id: 'createEvent.defaultFeePolicyUnavailable' })}</Alert>
               )}
 
-              <Alert severity="info">
-                {intl.formatMessage({ id: 'createEvent.defaultFeePolicyNoChanges' })}
-              </Alert>
+              <Alert severity="info">{intl.formatMessage({ id: 'createEvent.defaultFeePolicyNoChanges' })}</Alert>
               <Typography variant="body2" color="text.secondary">
                 {intl.formatMessage({ id: 'createEvent.feePolicyHotline' })}
               </Typography>

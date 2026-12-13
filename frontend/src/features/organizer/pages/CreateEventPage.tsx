@@ -153,8 +153,7 @@ const getValidation = (intl: ReturnType<typeof useIntl>) => {
             totalQuantity: Yup.number()
               .typeError(intl.formatMessage({ id: 'createEvent.errors.ticketQuantityMin' }))
               .min(1, intl.formatMessage({ id: 'createEvent.errors.ticketQuantityMin' }))
-              .required(intl.formatMessage({ id: 'createEvent.errors.ticketQuantityMin' }))
-            ,
+              .required(intl.formatMessage({ id: 'createEvent.errors.ticketQuantityMin' })),
             minPerOrder: Yup.number()
               .typeError(intl.formatMessage({ id: 'createEvent.errors.ticketMinInvalid' }))
               .min(1, intl.formatMessage({ id: 'createEvent.errors.ticketMinInvalid' }))
@@ -282,7 +281,12 @@ export default function CreateEventPage() {
               {stepLabels.map((label, index) => (
                 <Step key={label} completed={activeStep > index}>
                   <StepLabel>
-                    <Typography fontWeight={activeStep === index ? 700 : 500} color={activeStep === index ? 'primary.main' : 'text.secondary'}>{label}</Typography>
+                    <Typography
+                      fontWeight={activeStep === index ? 700 : 500}
+                      color={activeStep === index ? 'primary.main' : 'text.secondary'}
+                    >
+                      {label}
+                    </Typography>
                   </StepLabel>
                 </Step>
               ))}
@@ -293,87 +297,87 @@ export default function CreateEventPage() {
           <Paper sx={{ p: { xs: 2, md: 4 }, borderRadius: 3 }}>
             <Box sx={{ mb: 3 }}>
               <Typography variant="h4" fontWeight={700}>
-                {activeStep === steps.length
-                  ? intl.formatMessage({ id: 'createEvent.eventSubmitted' })
-                  : stepLabels[activeStep]}
+                {activeStep === steps.length ? intl.formatMessage({ id: 'createEvent.eventSubmitted' }) : stepLabels[activeStep]}
               </Typography>
               <Typography color="text.secondary" variant="body2" sx={{ mt: 0.5 }}>
                 {intl.formatMessage({ id: 'createEvent.stepDescription' })}
               </Typography>
             </Box>
             <Divider sx={{ mb: 3 }} />
-        <Formik
-          initialValues={initialEvent}
-          validationSchema={stepValidation[activeStep]}
-          validateOnMount={false}
-          validateOnChange={false}
-          validateOnBlur={false}
-          onSubmit={() => {}}
-        >
-          {({ values, errors, touched, handleChange, handleBlur, setFieldValue, setTouched, validateForm }) => (
-            <>
-              {activeStep === 0 && (
-                <StepEventInfo
-                  values={values}
-                  categories={categories}
-                  provinces={provinces}
-                  errors={errors}
-                  touched={touched}
-                  handleChange={handleChange}
-                  handleBlur={handleBlur}
-                  setFieldValue={setFieldValue}
-                />
-              )}
-              {activeStep === 1 && (
-                <StepTickets
-                  values={values}
-                  ticketTypes={values.ticketTypes}
-                  setTicketTypes={(types) => setFieldValue('ticketTypes', types)}
-                  handleChange={handleChange}
-                  handleBlur={handleBlur}
-                  errors={errors}
-                  touched={touched}
-                />
-              )}
-              {activeStep === 2 && <StepSettings values={values.settings} setValues={(settings) => setFieldValue('settings', settings)} />}
-              {activeStep === 3 && (
-                <StepPayout
-                  values={values.payoutInfo}
-                  setValues={(payoutInfo) => setFieldValue('payoutInfo', payoutInfo)}
-                  touched={touched}
-                  errors={errors}
-                />
-              )}
-              {activeStep === steps.length && (
-                <Summary
-                  event={values}
-                  ticketTypes={values.ticketTypes}
-                  settings={values.settings}
-                  bankAccount={values.payoutInfo}
-                  createdEvent={createdEvent}
-                />
-              )}
+            <Formik
+              initialValues={initialEvent}
+              validationSchema={stepValidation[activeStep]}
+              validateOnMount={false}
+              validateOnChange={false}
+              validateOnBlur={false}
+              onSubmit={() => {}}
+            >
+              {({ values, errors, touched, handleChange, handleBlur, setFieldValue, setTouched, validateForm }) => (
+                <>
+                  {activeStep === 0 && (
+                    <StepEventInfo
+                      values={values}
+                      categories={categories}
+                      provinces={provinces}
+                      errors={errors}
+                      touched={touched}
+                      handleChange={handleChange}
+                      handleBlur={handleBlur}
+                      setFieldValue={setFieldValue}
+                    />
+                  )}
+                  {activeStep === 1 && (
+                    <StepTickets
+                      values={values}
+                      ticketTypes={values.ticketTypes}
+                      setTicketTypes={(types) => setFieldValue('ticketTypes', types)}
+                      handleChange={handleChange}
+                      handleBlur={handleBlur}
+                      errors={errors}
+                      touched={touched}
+                    />
+                  )}
+                  {activeStep === 2 && (
+                    <StepSettings values={values.settings} setValues={(settings) => setFieldValue('settings', settings)} />
+                  )}
+                  {activeStep === 3 && (
+                    <StepPayout
+                      values={values.payoutInfo}
+                      setValues={(payoutInfo) => setFieldValue('payoutInfo', payoutInfo)}
+                      touched={touched}
+                      errors={errors}
+                    />
+                  )}
+                  {activeStep === steps.length && (
+                    <Summary
+                      event={values}
+                      ticketTypes={values.ticketTypes}
+                      settings={values.settings}
+                      bankAccount={values.payoutInfo}
+                      createdEvent={createdEvent}
+                    />
+                  )}
 
-              {activeStep < steps.length && (
-                <Stack direction="row" justifyContent="space-between" mt={4}>
-                  <EventButton
-                    variant="outlined"
-                    color="secondary"
-                    disabled={activeStep === 0}
-                    onClick={() => setActiveStep((prev) => prev - 1)}
-                  >
-                    {intl.formatMessage({ id: 'createEvent.back' })}
-                  </EventButton>
-                  <EventButton variant="contained" color="primary" onClick={() => handleNext(validateForm, setTouched, values)}>
-                    {activeStep === steps.length - 1
-                      ? intl.formatMessage({ id: 'createEvent.create' })
-                      : intl.formatMessage({ id: 'createEvent.next' })}
-                  </EventButton>
-                </Stack>
+                  {activeStep < steps.length && (
+                    <Stack direction="row" justifyContent="space-between" mt={4}>
+                      <EventButton
+                        variant="outlined"
+                        color="secondary"
+                        disabled={activeStep === 0}
+                        onClick={() => setActiveStep((prev) => prev - 1)}
+                      >
+                        {intl.formatMessage({ id: 'createEvent.back' })}
+                      </EventButton>
+                      <EventButton variant="contained" color="primary" onClick={() => handleNext(validateForm, setTouched, values)}>
+                        {activeStep === steps.length - 1
+                          ? intl.formatMessage({ id: 'createEvent.create' })
+                          : intl.formatMessage({ id: 'createEvent.next' })}
+                      </EventButton>
+                    </Stack>
+                  )}
+                </>
               )}
-            </>
-          )}
-        </Formik>
+            </Formik>
           </Paper>
         </Grid>
       </Grid>

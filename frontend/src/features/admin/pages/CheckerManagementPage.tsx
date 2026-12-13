@@ -22,22 +22,39 @@ export default function CheckerManagementPage() {
     try {
       setCheckers(await getCheckers());
     } catch {
-      openSnackbar({ open: true, message: intl.formatMessage({ id: 'admin.checkers.loadError' }), variant: 'alert', alert: { color: 'error' } } as any);
+      openSnackbar({
+        open: true,
+        message: intl.formatMessage({ id: 'admin.checkers.loadError' }),
+        variant: 'alert',
+        alert: { color: 'error' }
+      } as any);
     } finally {
       setLoading(false);
     }
   }, [intl]);
 
-  useEffect(() => { loadCheckers(); }, [loadCheckers]);
+  useEffect(() => {
+    loadCheckers();
+  }, [loadCheckers]);
 
   const handleCreate = async (payload: CreateCheckerPayload) => {
     try {
       await createChecker(payload);
       setFormOpen(false);
       await loadCheckers();
-      openSnackbar({ open: true, message: intl.formatMessage({ id: 'admin.checkers.createSuccess' }), variant: 'alert', alert: { color: 'success' } } as any);
+      openSnackbar({
+        open: true,
+        message: intl.formatMessage({ id: 'admin.checkers.createSuccess' }),
+        variant: 'alert',
+        alert: { color: 'success' }
+      } as any);
     } catch {
-      openSnackbar({ open: true, message: intl.formatMessage({ id: 'admin.checkers.createError' }), variant: 'alert', alert: { color: 'error' } } as any);
+      openSnackbar({
+        open: true,
+        message: intl.formatMessage({ id: 'admin.checkers.createError' }),
+        variant: 'alert',
+        alert: { color: 'error' }
+      } as any);
     }
   };
 
@@ -45,9 +62,19 @@ export default function CheckerManagementPage() {
     try {
       await updateCheckerStatus(checker.id, checker.status === 'ACTIVE' ? 'BANNED' : 'ACTIVE');
       await loadCheckers();
-      openSnackbar({ open: true, message: intl.formatMessage({ id: 'admin.checkers.statusSuccess' }), variant: 'alert', alert: { color: 'success' } } as any);
+      openSnackbar({
+        open: true,
+        message: intl.formatMessage({ id: 'admin.checkers.statusSuccess' }),
+        variant: 'alert',
+        alert: { color: 'success' }
+      } as any);
     } catch {
-      openSnackbar({ open: true, message: intl.formatMessage({ id: 'admin.checkers.statusError' }), variant: 'alert', alert: { color: 'error' } } as any);
+      openSnackbar({
+        open: true,
+        message: intl.formatMessage({ id: 'admin.checkers.statusError' }),
+        variant: 'alert',
+        alert: { color: 'error' }
+      } as any);
     }
   };
 
@@ -55,10 +82,18 @@ export default function CheckerManagementPage() {
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
         <Typography variant="h3">{intl.formatMessage({ id: 'admin.checkers.title' })}</Typography>
-        <Button variant="contained" onClick={() => setFormOpen(true)}>{intl.formatMessage({ id: 'admin.checkers.add' })}</Button>
+        <Button variant="contained" onClick={() => setFormOpen(true)}>
+          {intl.formatMessage({ id: 'admin.checkers.add' })}
+        </Button>
       </Stack>
       <AdminCard>
-        {loading ? <Typography textAlign="center" py={4}>{intl.formatMessage({ id: 'admin.common.loading' })}</Typography> : <CheckerTable checkers={checkers} onToggleStatus={handleToggleStatus} />}
+        {loading ? (
+          <Typography textAlign="center" py={4}>
+            {intl.formatMessage({ id: 'admin.common.loading' })}
+          </Typography>
+        ) : (
+          <CheckerTable checkers={checkers} onToggleStatus={handleToggleStatus} />
+        )}
       </AdminCard>
       <CheckerForm open={formOpen} onClose={() => setFormOpen(false)} onSubmit={handleCreate} />
     </Box>

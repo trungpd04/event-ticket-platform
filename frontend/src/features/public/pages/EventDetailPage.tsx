@@ -72,10 +72,7 @@ export default function EventDetailPage() {
     });
   };
 
-  const totalQuantity = useMemo(
-    () => Object.values(quantities).reduce((sum, qty) => sum + qty, 0),
-    [quantities]
-  );
+  const totalQuantity = useMemo(() => Object.values(quantities).reduce((sum, qty) => sum + qty, 0), [quantities]);
 
   const totalAmount = useMemo(() => {
     if (!event) return 0;

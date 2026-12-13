@@ -19,13 +19,7 @@ import { useIntl } from 'react-intl';
 
 // project-imports
 import { openSnackbar } from 'api/snackbar';
-import {
-  cancelOrder,
-  createPaymentInstruction,
-  createOrder,
-  getPaymentMethods,
-  validatePromotion
-} from 'features/booking/api/booking';
+import { cancelOrder, createPaymentInstruction, createOrder, getPaymentMethods, validatePromotion } from 'features/booking/api/booking';
 import { Order, ReserveResponse } from 'features/booking/types';
 import { EventDetail } from 'types/organizer';
 import { formatCurrency, formatDateTime } from 'utils/format';
@@ -250,13 +244,7 @@ export default function CheckoutPage() {
                     {intl.formatMessage({ id: 'checkout.tickets', defaultMessage: 'Tickets' })}
                   </Typography>
                   {reservation.items.map((item) => (
-                    <Stack
-                      key={item.ticketTypeId}
-                      direction="row"
-                      justifyContent="space-between"
-                      alignItems="center"
-                      spacing={2}
-                    >
+                    <Stack key={item.ticketTypeId} direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
                       <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
                         <Ticket2 size={18} style={{ flexShrink: 0 }} />
                         <Typography sx={{ overflowWrap: 'anywhere' }}>
