@@ -17,8 +17,6 @@ public class OrderResponse {
     private OrderStatus status;
     private Long totalTicketAmount;
     private Long discountAmount;
-    private Long platformFee;
-    private Long commissionFee;
     private Long finalAmount;
     private LocalDateTime paidAt;
     private LocalDateTime expiredAt;

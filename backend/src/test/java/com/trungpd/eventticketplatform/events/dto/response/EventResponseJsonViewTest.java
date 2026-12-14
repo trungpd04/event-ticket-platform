@@ -27,8 +27,6 @@ class EventResponseJsonViewTest {
                 .wardId(60L)
                 .feePolicySnapshot(FeePolicySnapshotResponse.builder()
                         .organizerCommissionRate(new BigDecimal("0.10"))
-                        .customerFeeRate(new BigDecimal("0.03"))
-                        .customerFlatFee(5000L)
                         .build())
                 .activePromotions(List.of(PromotionResponse.builder().code("SECRET20").build()))
                 .settings(EventSettingResponse.builder().isPublic(true).build())

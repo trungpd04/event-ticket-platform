@@ -90,8 +90,7 @@ export default function CheckoutPage() {
   const subtotal = useMemo(() => reservation?.items.reduce((sum, item) => sum + item.subtotal, 0) || 0, [reservation]);
 
   const discountAmount = appliedPromotion?.discountAmount || 0;
-  const platformFee = order?.platformFee || 0;
-  const finalAmount = order?.finalAmount || subtotal - discountAmount + platformFee;
+  const finalAmount = order?.finalAmount ?? Math.max(0, subtotal - discountAmount);
 
   const handleValidatePromotion = async () => {
     if (!promotionCode.trim() || !event) return;
@@ -304,10 +303,6 @@ export default function CheckoutPage() {
                       <SummaryRow
                         label={intl.formatMessage({ id: 'checkout.discount', defaultMessage: 'Discount' })}
                         value={`-${formatCurrency(order.discountAmount, intl.locale)}`}
-                      />
-                      <SummaryRow
-                        label={intl.formatMessage({ id: 'checkout.platformFee', defaultMessage: 'Platform fee' })}
-                        value={formatCurrency(order.platformFee, intl.locale)}
                       />
                       <SummaryRow
                         label={intl.formatMessage({ id: 'checkout.total', defaultMessage: 'Total' })}

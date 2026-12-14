@@ -265,28 +265,17 @@ public class OrderService implements IOrderService {
     }
 
     private void ensureFeesSnapshot(Order order) {
-        if (isPositive(order.getPlatformServiceFee())
-                || isPositive(order.getPlatformProcessingFee())
-                || isPositive(order.getCommissionFee())) {
+        if (isPositive(order.getCommissionFee())) {
+            applyAllInBuyerTotal(order);
+            orderRepository.save(order);
             return;
         }
         Event event = eventRepository.findById(order.getEventId())
                 .orElseThrow(() -> new NotFoundException("error.event.not-found"));
 
         long total = order.getTotalTicketAmount() == null ? 0L : order.getTotalTicketAmount();
-        long platformServiceFee = 0L;
-        long platformProcessingFee = 0L;
         long commissionFee = 0L;
 
-        if (event.getCustomerFeeRateSnapshot() != null) {
-            platformServiceFee = BigDecimal.valueOf(total)
-                    .multiply(event.getCustomerFeeRateSnapshot())
-                    .setScale(0, RoundingMode.DOWN)
-                    .longValue();
-        }
-        if (event.getCustomerFlatFeeSnapshot() != null) {
-            platformProcessingFee = event.getCustomerFlatFeeSnapshot();
-        }
         if (event.getOrganizerCommissionRateSnapshot() != null) {
             commissionFee = BigDecimal.valueOf(total)
                     .multiply(event.getOrganizerCommissionRateSnapshot())
@@ -294,15 +283,16 @@ public class OrderService implements IOrderService {
                     .longValue();
         }
 
-        long platformFee = platformServiceFee + platformProcessingFee;
-
-        order.setPlatformServiceFee(platformServiceFee);
-        order.setPlatformProcessingFee(platformProcessingFee);
-        order.setPlatformFee(platformFee);
         order.setCommissionFee(commissionFee);
-        long currentDiscount = order.getDiscountAmount() == null ? 0L : order.getDiscountAmount();
-        order.setFinalAmount(total - currentDiscount + platformFee);
+        applyAllInBuyerTotal(order);
         orderRepository.save(order);
+    }
+
+    private void applyAllInBuyerTotal(Order order) {
+        long total = order.getTotalTicketAmount() == null ? 0L : order.getTotalTicketAmount();
+        long discount = order.getDiscountAmount() == null ? 0L : order.getDiscountAmount();
+        order.setPlatformFee(0L);
+        order.setFinalAmount(Math.max(0L, total - discount));
     }
 
     private boolean isPositive(Long amount) {
@@ -337,7 +327,7 @@ public class OrderService implements IOrderService {
         order.setPromotionDiscountPercent(promotion.getDiscountPercent());
         order.setPromotionMaxDiscount(promotion.getMaxDiscount());
         order.setDiscountAmount(discount);
-        order.setFinalAmount(total - discount + order.getPlatformFee());
+        applyAllInBuyerTotal(order);
         orderRepository.save(order);
     }
 
@@ -450,10 +440,6 @@ public class OrderService implements IOrderService {
                 .status(order.getStatus())
                 .totalTicketAmount(order.getTotalTicketAmount())
                 .discountAmount(order.getDiscountAmount())
-                .platformFee(order.getPlatformFee())
-                .platformServiceFee(order.getPlatformServiceFee())
-                .platformProcessingFee(order.getPlatformProcessingFee())
-                .commissionFee(order.getCommissionFee())
                 .finalAmount(order.getFinalAmount())
                 .paidAt(order.getPaidAt())
                 .expiredAt(order.getExpiredAt())

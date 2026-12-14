@@ -47,8 +47,6 @@ export interface Order {
   status: 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED' | 'EXPIRED';
   totalTicketAmount: number;
   discountAmount: number;
-  platformFee: number;
-  commissionFee: number;
   finalAmount: number;
   paidAt?: string;
   expiredAt?: string;

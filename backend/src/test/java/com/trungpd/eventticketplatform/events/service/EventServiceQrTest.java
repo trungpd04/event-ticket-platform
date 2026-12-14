@@ -123,6 +123,8 @@ class EventServiceQrTest {
 
         assertEquals("generated-secret", pendingReviewEvent.getSecretKey());
         assertEquals(EventStatus.PUBLISHED, pendingReviewEvent.getStatus());
+        assertEquals(BigDecimal.ZERO, pendingReviewEvent.getCustomerFeeRateSnapshot());
+        assertEquals(0L, pendingReviewEvent.getCustomerFlatFeeSnapshot());
         verify(ticketQrService).generateSecretKey();
     }
 

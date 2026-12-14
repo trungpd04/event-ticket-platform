@@ -455,11 +455,6 @@ export default function OrderDetailPage() {
                     label={intl.formatMessage({ id: 'checkout.discount', defaultMessage: 'Discount' })}
                     value={`-${formatCurrency(order.discountAmount, intl.locale)}`}
                   />
-                  <SummaryRow
-                    label={intl.formatMessage({ id: 'checkout.platformFee', defaultMessage: 'Platform fee' })}
-                    value={formatCurrency(order.platformFee, intl.locale)}
-                  />
-
                   <Divider />
 
                   <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
