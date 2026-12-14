@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,6 +17,8 @@ import java.util.Optional;
 public interface TicketTypeRepository extends JpaRepository<TicketType, Long> {
 
     List<TicketType> findByEventId(Long eventId);
+
+    List<TicketType> findByEventIdIn(Collection<Long> eventIds);
 
     boolean existsByEventIdAndTotalQuantityGreaterThan(Long eventId, Integer quantity);
 

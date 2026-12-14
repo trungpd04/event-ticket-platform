@@ -4,18 +4,23 @@ import com.trungpd.eventticketplatform.common.exception.BusinessException;
 import com.trungpd.eventticketplatform.common.exception.NotFoundException;
 import com.trungpd.eventticketplatform.common.mapper.PaginationMapper;
 import com.trungpd.eventticketplatform.common.response.PagedResponse;
+import com.trungpd.eventticketplatform.common.storage.entity.FileEntity;
+import com.trungpd.eventticketplatform.common.storage.repository.FileRepository;
 import com.trungpd.eventticketplatform.common.storage.service.IFileUploadService;
 import com.trungpd.eventticketplatform.events.dto.request.PublishedEventUpdateRequest;
 import com.trungpd.eventticketplatform.events.dto.request.RejectEventUpdateRequest;
 import com.trungpd.eventticketplatform.events.dto.response.EventUpdateRequestResponse;
 import com.trungpd.eventticketplatform.events.entity.Event;
+import com.trungpd.eventticketplatform.events.entity.Category;
 import com.trungpd.eventticketplatform.events.entity.EventStatus;
 import com.trungpd.eventticketplatform.events.entity.EventUpdateRequest;
 import com.trungpd.eventticketplatform.events.entity.EventUpdateRequestStatus;
 import com.trungpd.eventticketplatform.events.repository.EventRepository;
 import com.trungpd.eventticketplatform.events.repository.EventUpdateRequestRepository;
+import com.trungpd.eventticketplatform.events.repository.CategoryRepository;
 import com.trungpd.eventticketplatform.events.service.ICategoryService;
 import com.trungpd.eventticketplatform.identity.entity.User;
+import com.trungpd.eventticketplatform.identity.repository.UserRepository;
 import com.trungpd.eventticketplatform.identity.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +30,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -38,6 +48,9 @@ public class EventUpdateRequestService implements IEventUpdateRequestService {
     private final PaginationMapper paginationMapper;
     private final ICategoryService categoryService;
     private final IFileUploadService fileUploadService;
+    private final CategoryRepository categoryRepository;
+    private final UserRepository userRepository;
+    private final FileRepository fileRepository;
 
     @Override
     @Transactional
@@ -73,7 +86,9 @@ public class EventUpdateRequestService implements IEventUpdateRequestService {
         } else {
             page = eventUpdateRequestRepository.findByStatus(status, pageable);
         }
-        return paginationMapper.toPagedResponse(page.map(this::toResponse));
+        Map<Long, EventUpdateRequestResponse> responses = toResponses(page.getContent()).stream()
+                .collect(Collectors.toMap(EventUpdateRequestResponse::getId, Function.identity()));
+        return paginationMapper.toPagedResponse(page.map(request -> responses.get(request.getId())));
     }
 
     @Override
@@ -122,6 +137,55 @@ public class EventUpdateRequestService implements IEventUpdateRequestService {
         return toResponse(saved);
     }
 
+    private List<EventUpdateRequestResponse> toResponses(List<EventUpdateRequest> requests) {
+        if (requests.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Event> events = eventRepository.findAllById(
+                        requests.stream().map(EventUpdateRequest::getEventId).distinct().toList())
+                .stream()
+                .collect(Collectors.toMap(Event::getId, Function.identity()));
+        Map<Long, UserRepository.UserSummaryView> organizers = userRepository.findSummariesByIdIn(
+                        requests.stream().map(EventUpdateRequest::getOrganizerId).distinct().toList())
+                .stream()
+                .collect(Collectors.toMap(UserRepository.UserSummaryView::getId, Function.identity()));
+        Map<Long, Category> categories = categoryRepository.findAllById(requests.stream()
+                        .map(EventUpdateRequest::getPayload)
+                        .filter(Objects::nonNull)
+                        .map(PublishedEventUpdateRequest::getCategoryId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList())
+                .stream()
+                .collect(Collectors.toMap(Category::getId, Function.identity()));
+        Map<Long, FileEntity> files = fileRepository.findAllById(requests.stream()
+                        .map(EventUpdateRequest::getPayload)
+                        .filter(Objects::nonNull)
+                        .flatMap(payload -> java.util.stream.Stream.of(
+                                payload.getThumbnailFileId(), payload.getBannerFileId()))
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList())
+                .stream()
+                .collect(Collectors.toMap(FileEntity::getId, Function.identity()));
+
+        return requests.stream().map(request -> {
+            PublishedEventUpdateRequest payload = request.getPayload();
+            Event event = events.get(request.getEventId());
+            UserRepository.UserSummaryView organizer = organizers.get(request.getOrganizerId());
+            Category category = payload == null ? null : categories.get(payload.getCategoryId());
+            FileEntity thumbnail = payload == null ? null : files.get(payload.getThumbnailFileId());
+            FileEntity banner = payload == null ? null : files.get(payload.getBannerFileId());
+            return buildResponse(
+                    request,
+                    event == null ? null : event.getTitle(),
+                    organizer == null ? null : organizer.getEmail(),
+                    category == null ? null : category.getName(),
+                    thumbnail == null ? null : thumbnail.getUrl(),
+                    banner == null ? null : banner.getUrl());
+        }).toList();
+    }
+
     private EventUpdateRequestResponse toResponse(EventUpdateRequest request) {
         Event event = null;
         User organizer = null;
@@ -148,16 +212,28 @@ public class EventUpdateRequestService implements IEventUpdateRequestService {
         String thumbnailUrl = resolveFileUrl(payload != null ? payload.getThumbnailFileId() : null);
         String bannerUrl = resolveFileUrl(payload != null ? payload.getBannerFileId() : null);
 
+        return buildResponse(
+                request,
+                event != null ? event.getTitle() : null,
+                organizer != null ? organizer.getEmail() : null,
+                categoryName,
+                thumbnailUrl,
+                bannerUrl);
+    }
+
+    private EventUpdateRequestResponse buildResponse(EventUpdateRequest request, String eventTitle,
+                                                       String organizerEmail, String categoryName,
+                                                       String thumbnailUrl, String bannerUrl) {
         return EventUpdateRequestResponse.builder()
                 .id(request.getId())
                 .eventId(request.getEventId())
-                .eventTitle(event != null ? event.getTitle() : null)
+                .eventTitle(eventTitle)
                 .organizerId(request.getOrganizerId())
-                .organizerEmail(organizer != null ? organizer.getEmail() : null)
+                .organizerEmail(organizerEmail)
                 .categoryName(categoryName)
                 .thumbnailUrl(thumbnailUrl)
                 .bannerUrl(bannerUrl)
-                .payload(payload)
+                .payload(request.getPayload())
                 .status(request.getStatus())
                 .rejectionReason(request.getRejectionReason())
                 .reviewedBy(request.getReviewedBy())

@@ -123,6 +123,7 @@ class TicketServiceReservationTest {
 
         OrderDetail detail = new OrderDetail();
         detail.setId(200L);
+        detail.setOrderId(100L);
 
         when(orderRepository.save(any(Order.class))).thenReturn(order);
         when(orderDetailRepository.saveAll(anyList())).thenReturn(List.of(detail));
@@ -352,11 +353,12 @@ class TicketServiceReservationTest {
         order.setId(100L);
         OrderDetail detail = new OrderDetail();
         detail.setId(200L);
+        detail.setOrderId(100L);
 
         when(orderRepository.findByEventIdAndStatus(1L, OrderStatus.PENDING_PAYMENT))
                 .thenReturn(List.of(order));
         when(orderRepository.cancelPendingOrder(100L)).thenReturn(1);
-        when(orderDetailRepository.findByOrderId(100L)).thenReturn(List.of(detail));
+        when(orderDetailRepository.findByOrderIdIn(List.of(100L))).thenReturn(List.of(detail));
         when(ticketRepository.releaseTicketsByOrderDetailIds(List.of(200L))).thenReturn(2);
 
         ticketService.closeTicketSales(1L);

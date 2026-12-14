@@ -14,6 +14,7 @@ import com.trungpd.eventticketplatform.events.enums.TimeFilter;
 import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public interface IEventService {
 
@@ -59,4 +60,6 @@ public interface IEventService {
     Event findEventById(Long id);
 
     EventResponse enrichEventResponse(EventResponse response);
+
+    List<EventResponse> enrichEventResponses(List<EventResponse> responses);
 }

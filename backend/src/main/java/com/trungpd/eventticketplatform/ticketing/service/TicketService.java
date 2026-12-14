@@ -36,7 +36,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -82,6 +84,12 @@ public class TicketService implements ITicketService {
     @Transactional
     public void closeTicketSales(Long eventId) {
         List<Order> pendingOrders = orderRepository.findByEventIdAndStatus(eventId, OrderStatus.PENDING_PAYMENT);
+        Map<Long, List<Long>> detailIdsByOrder = orderDetailRepository.findByOrderIdIn(
+                        pendingOrders.stream().map(Order::getId).toList())
+                .stream()
+                .collect(Collectors.groupingBy(
+                        OrderDetail::getOrderId,
+                        Collectors.mapping(OrderDetail::getId, Collectors.toList())));
         int cancelledOrders = 0;
         int releasedTickets = 0;
 
@@ -89,9 +97,7 @@ public class TicketService implements ITicketService {
             if (orderRepository.cancelPendingOrder(order.getId()) == 0) {
                 continue;
             }
-            List<Long> detailIds = orderDetailRepository.findByOrderId(order.getId()).stream()
-                    .map(OrderDetail::getId)
-                    .toList();
+            List<Long> detailIds = detailIdsByOrder.getOrDefault(order.getId(), List.of());
             if (!detailIds.isEmpty()) {
                 releasedTickets += ticketRepository.releaseTicketsByOrderDetailIds(detailIds);
             }

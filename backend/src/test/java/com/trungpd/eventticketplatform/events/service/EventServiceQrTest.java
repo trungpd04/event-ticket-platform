@@ -2,6 +2,7 @@ package com.trungpd.eventticketplatform.events.service;
 
 import com.trungpd.eventticketplatform.common.mapper.PaginationMapper;
 import com.trungpd.eventticketplatform.common.storage.service.IFileUploadService;
+import com.trungpd.eventticketplatform.common.storage.repository.FileRepository;
 import com.trungpd.eventticketplatform.events.entity.Event;
 import com.trungpd.eventticketplatform.events.entity.EventStatus;
 import com.trungpd.eventticketplatform.events.entity.FeePolicy;
@@ -12,6 +13,9 @@ import com.trungpd.eventticketplatform.events.repository.EventPayoutInfoReposito
 import com.trungpd.eventticketplatform.events.repository.EventRepository;
 import com.trungpd.eventticketplatform.events.repository.EventSettingRepository;
 import com.trungpd.eventticketplatform.events.repository.PromotionRepository;
+import com.trungpd.eventticketplatform.events.repository.CategoryRepository;
+import com.trungpd.eventticketplatform.events.repository.ProvinceRepository;
+import com.trungpd.eventticketplatform.events.repository.WardRepository;
 import com.trungpd.eventticketplatform.events.service.ICategoryService;
 import com.trungpd.eventticketplatform.events.service.IFeePolicyService;
 import com.trungpd.eventticketplatform.events.service.IProvinceService;
@@ -58,6 +62,9 @@ class EventServiceQrTest {
     @Mock private EventSettingMapper eventSettingMapper;
     @Mock private EventPayoutInfoRepository eventPayoutInfoRepository;
     @Mock private EventPayoutInfoMapper eventPayoutInfoMapper;
+    @Mock private CategoryRepository categoryRepository;
+    @Mock private ProvinceRepository provinceRepository;
+    @Mock private WardRepository wardRepository;
     @Mock private IFeePolicyService feePolicyService;
     @Mock private ICategoryService categoryService;
     @Mock private IProvinceService provinceService;
@@ -72,6 +79,7 @@ class EventServiceQrTest {
     @Mock private ITicketService ticketService;
     @Mock private PaginationMapper paginationMapper;
     @Mock private IFileUploadService fileUploadService;
+    @Mock private FileRepository fileRepository;
     @Mock private TicketQrService ticketQrService;
 
     @InjectMocks

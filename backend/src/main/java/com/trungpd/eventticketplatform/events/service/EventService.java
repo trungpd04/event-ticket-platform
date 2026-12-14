@@ -5,6 +5,7 @@ import com.trungpd.eventticketplatform.common.exception.NotFoundException;
 import com.trungpd.eventticketplatform.common.mapper.PaginationMapper;
 import com.trungpd.eventticketplatform.common.storage.entity.FileEntity;
 import com.trungpd.eventticketplatform.common.storage.enums.FileType;
+import com.trungpd.eventticketplatform.common.storage.repository.FileRepository;
 import com.trungpd.eventticketplatform.common.storage.service.IFileUploadService;
 import com.trungpd.eventticketplatform.common.response.PagedResponse;
 import com.trungpd.eventticketplatform.events.dto.request.CreateEventRequest;
@@ -14,11 +15,14 @@ import com.trungpd.eventticketplatform.events.dto.request.UpdateEventRequest;
 import com.trungpd.eventticketplatform.events.dto.request.UpdateEventStatusRequest;
 import com.trungpd.eventticketplatform.events.dto.response.*;
 import com.trungpd.eventticketplatform.events.entity.Event;
+import com.trungpd.eventticketplatform.events.entity.Category;
 import com.trungpd.eventticketplatform.events.entity.EventPayoutInfo;
 import com.trungpd.eventticketplatform.events.entity.EventSetting;
 import com.trungpd.eventticketplatform.events.entity.EventStatus;
 import com.trungpd.eventticketplatform.events.entity.FeePolicy;
 import com.trungpd.eventticketplatform.events.entity.Promotion;
+import com.trungpd.eventticketplatform.events.entity.Province;
+import com.trungpd.eventticketplatform.events.entity.Ward;
 import com.trungpd.eventticketplatform.events.enums.TimeFilter;
 import com.trungpd.eventticketplatform.events.mapper.CategoryMapper;
 import com.trungpd.eventticketplatform.events.mapper.EventMapper;
@@ -30,6 +34,9 @@ import com.trungpd.eventticketplatform.events.repository.EventPayoutInfoReposito
 import com.trungpd.eventticketplatform.events.repository.EventRepository;
 import com.trungpd.eventticketplatform.events.repository.EventSettingRepository;
 import com.trungpd.eventticketplatform.events.repository.PromotionRepository;
+import com.trungpd.eventticketplatform.events.repository.CategoryRepository;
+import com.trungpd.eventticketplatform.events.repository.ProvinceRepository;
+import com.trungpd.eventticketplatform.events.repository.WardRepository;
 import com.trungpd.eventticketplatform.events.specification.EventSpecification;
 import com.trungpd.eventticketplatform.identity.entity.User;
 import com.trungpd.eventticketplatform.identity.service.IUserService;
@@ -51,10 +58,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -67,6 +79,9 @@ public class EventService implements IEventService {
     private final EventSettingMapper eventSettingMapper;
     private final EventPayoutInfoRepository eventPayoutInfoRepository;
     private final EventPayoutInfoMapper eventPayoutInfoMapper;
+    private final CategoryRepository categoryRepository;
+    private final ProvinceRepository provinceRepository;
+    private final WardRepository wardRepository;
     private final IFeePolicyService feePolicyService;
     private final ICategoryService categoryService;
     private final IProvinceService provinceService;
@@ -81,6 +96,7 @@ public class EventService implements IEventService {
     private final ITicketService ticketService;
     private final PaginationMapper paginationMapper;
     private final IFileUploadService fileUploadService;
+    private final FileRepository fileRepository;
     private final TicketQrService ticketQrService;
 
     @Transactional
@@ -183,7 +199,8 @@ public class EventService implements IEventService {
         spec = spec.and(EventSpecification.prioritizePublicEvents(now));
 
         Page<Event> page = eventRepository.findAll(spec, pageable);
-        Page<EventResponse> responsePage = page.map(eventMapper::toResponse).map(this::enrichEventResponse);
+        Page<EventResponse> responsePage = page.map(eventMapper::toResponse);
+        enrichEventResponses(responsePage.getContent());
         return paginationMapper.toPagedResponse(responsePage);
     }
 
@@ -210,7 +227,8 @@ public class EventService implements IEventService {
         }
 
         Page<Event> page = eventRepository.findAll(spec, pageable);
-        Page<EventResponse> responsePage = page.map(eventMapper::toResponse).map(this::enrichEventResponse);
+        Page<EventResponse> responsePage = page.map(eventMapper::toResponse);
+        enrichEventResponses(responsePage.getContent());
         return paginationMapper.toPagedResponse(responsePage);
     }
 
@@ -558,7 +576,8 @@ public class EventService implements IEventService {
     public PagedResponse<EventResponse> getOrganizerEvents(Long userId, Pageable pageable) {
         User user = userService.findById(userId);
         Page<Event> page = eventRepository.findByOrganizerId(user.getId(), pageable);
-        Page<EventResponse> responsePage = page.map(eventMapper::toResponse).map(this::enrichEventResponse);
+        Page<EventResponse> responsePage = page.map(eventMapper::toResponse);
+        enrichEventResponses(responsePage.getContent());
         return paginationMapper.toPagedResponse(responsePage);
     }
 
@@ -717,37 +736,91 @@ public class EventService implements IEventService {
         if (response == null) {
             return null;
         }
-        if (response.getCategory() != null && response.getCategory().getId() != null) {
-            CategoryResponse category = categoryMapper.toResponse(categoryService.findById(response.getCategory().getId()));
-            response.setCategory(category);
-        }
-        if (response.getProvince() != null && response.getProvince().getId() != null) {
-            ProvinceResponse province = locationMapper.toProvinceResponse(provinceService.findById(response.getProvince().getId()));
-            response.setProvince(province);
-        }
-        if (response.getWard() != null && response.getWard().getId() != null) {
-            WardResponse ward = locationMapper.toWardResponse(wardService.findById(response.getWard().getId()));
-            response.setWard(ward);
-        }
-
-        Long thumbnailFileId = findEventImageFileId(response.getId(), FileType.EVENT_THUMBNAIL);
-        Long bannerFileId = findEventImageFileId(response.getId(), FileType.BANNER);
-        response.setThumbnailFileId(thumbnailFileId);
-        response.setBannerFileId(bannerFileId);
-        response.setThumbnailUrl(fileUploadService.getFileUrl(thumbnailFileId));
-        response.setBannerUrl(fileUploadService.getFileUrl(bannerFileId));
-
-        response.setTicketTypes(ticketTypeRepository.findByEventId(response.getId()).stream()
-                .map(ticketTypeMapper::toResponse)
-                .toList());
-        eventSettingRepository.findById(response.getId())
-                .map(eventSettingMapper::toResponse)
-                .ifPresent(response::setSettings);
-        eventPayoutInfoRepository.findByEventId(response.getId())
-                .map(eventPayoutInfoMapper::toResponse)
-                .ifPresent(response::setPayoutInfo);
-
+        enrichEventResponses(List.of(response));
         return response;
+    }
+
+    @Override
+    public List<EventResponse> enrichEventResponses(List<EventResponse> responses) {
+        if (responses == null || responses.isEmpty()) {
+            return responses;
+        }
+
+        Set<Long> eventIds = ids(responses.stream().map(EventResponse::getId).toList());
+        Set<Long> categoryIds = ids(responses.stream()
+                .map(EventResponse::getCategory)
+                .map(category -> category == null ? null : category.getId())
+                .toList());
+        Set<Long> provinceIds = ids(responses.stream()
+                .map(EventResponse::getProvince)
+                .map(province -> province == null ? null : province.getId())
+                .toList());
+        Set<Long> wardIds = ids(responses.stream()
+                .map(EventResponse::getWard)
+                .map(ward -> ward == null ? null : ward.getId())
+                .toList());
+
+        Map<Long, Category> categories = byId(categoryRepository.findAllById(categoryIds));
+        Map<Long, Province> provinces = byId(provinceRepository.findAllById(provinceIds));
+        Map<Long, Ward> wards = byId(wardRepository.findAllById(wardIds));
+        Map<EventFileKey, FileEntity> files = fileRepository
+                .findByReferenceIdInAndReferenceTypeAndFileTypeIn(
+                        eventIds, "EVENT", Set.of(FileType.EVENT_THUMBNAIL, FileType.BANNER))
+                .stream()
+                .collect(Collectors.toMap(
+                        file -> new EventFileKey(file.getReferenceId(), file.getFileType()),
+                        Function.identity(),
+                        (first, ignored) -> first));
+        Map<Long, List<TicketType>> ticketTypes = ticketTypeRepository.findByEventIdIn(eventIds).stream()
+                .collect(Collectors.groupingBy(TicketType::getEventId));
+        Map<Long, EventSetting> settings = eventSettingRepository.findAllById(eventIds).stream()
+                .collect(Collectors.toMap(EventSetting::getEventId, Function.identity()));
+        Map<Long, EventPayoutInfo> payoutInfos = eventPayoutInfoRepository.findByEventIdIn(eventIds).stream()
+                .collect(Collectors.toMap(EventPayoutInfo::getEventId, Function.identity()));
+
+        for (EventResponse response : responses) {
+            if (response.getCategory() != null) {
+                Category category = categories.get(response.getCategory().getId());
+                if (category != null) response.setCategory(categoryMapper.toResponse(category));
+            }
+            if (response.getProvince() != null) {
+                Province province = provinces.get(response.getProvince().getId());
+                if (province != null) response.setProvince(locationMapper.toProvinceResponse(province));
+            }
+            if (response.getWard() != null) {
+                Ward ward = wards.get(response.getWard().getId());
+                if (ward != null) response.setWard(locationMapper.toWardResponse(ward));
+            }
+
+            FileEntity thumbnail = files.get(new EventFileKey(response.getId(), FileType.EVENT_THUMBNAIL));
+            FileEntity banner = files.get(new EventFileKey(response.getId(), FileType.BANNER));
+            response.setThumbnailFileId(thumbnail == null ? null : thumbnail.getId());
+            response.setThumbnailUrl(thumbnail == null ? null : thumbnail.getUrl());
+            response.setBannerFileId(banner == null ? null : banner.getId());
+            response.setBannerUrl(banner == null ? null : banner.getUrl());
+            response.setTicketTypes(ticketTypes.getOrDefault(response.getId(), Collections.emptyList()).stream()
+                    .map(ticketTypeMapper::toResponse)
+                    .toList());
+
+            EventSetting setting = settings.get(response.getId());
+            if (setting != null) response.setSettings(eventSettingMapper.toResponse(setting));
+            EventPayoutInfo payoutInfo = payoutInfos.get(response.getId());
+            if (payoutInfo != null) response.setPayoutInfo(eventPayoutInfoMapper.toResponse(payoutInfo));
+        }
+        return responses;
+    }
+
+    private <T extends com.trungpd.eventticketplatform.common.entity.BaseEntity> Map<Long, T> byId(Iterable<T> entities) {
+        Map<Long, T> result = new java.util.HashMap<>();
+        entities.forEach(entity -> result.put(entity.getId(), entity));
+        return result;
+    }
+
+    private Set<Long> ids(Collection<Long> ids) {
+        return ids.stream().filter(java.util.Objects::nonNull).collect(Collectors.toSet());
+    }
+
+    private record EventFileKey(Long eventId, FileType fileType) {
     }
 
     private EventDetailResponse enrichEventDetailResponse(EventDetailResponse response) {
