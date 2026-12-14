@@ -10,9 +10,16 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Collection;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
+
+    interface UserSummaryView {
+        Long getId();
+        String getEmail();
+        String getFullName();
+    }
 
     Optional<User> findByEmail(String email);
 
@@ -29,5 +36,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("SELECT DISTINCT u FROM User u JOIN u.roles role WHERE role = :role")
     List<User> findAllByRole(@Param("role") Role role);
+
+    @Query("SELECT u.id AS id, u.email AS email, u.fullName AS fullName FROM User u WHERE u.id IN :ids")
+    List<UserSummaryView> findSummariesByIdIn(@Param("ids") Collection<Long> ids);
 
 }

@@ -21,6 +21,8 @@ public interface IOrderService {
 
     boolean expireIfPending(Long orderId, LocalDateTime now);
 
+    int expirePendingOrders(LocalDateTime now);
+
     OrderResponse get(Long userId, Long orderId);
 
     List<OrderTicketResponse> tickets(Long userId, Long orderId);

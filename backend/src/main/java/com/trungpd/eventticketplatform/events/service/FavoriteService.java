@@ -59,9 +59,8 @@ public class FavoriteService implements IFavoriteService {
         User user = userService.findById(userId);
         Pageable pageable = PageRequest.of(page, size, Sort.by("f.createdAt").descending());
         Page<Event> events = favoriteRepository.findFavoriteEventsByCustomerId(user.getId(), pageable);
-        Page<EventResponse> responsePage = events
-                .map(eventMapper::toResponse)
-                .map(eventService::enrichEventResponse);
+        Page<EventResponse> responsePage = events.map(eventMapper::toResponse);
+        eventService.enrichEventResponses(responsePage.getContent());
         return paginationMapper.toPagedResponse(responsePage);
     }
 

@@ -12,6 +12,7 @@ import com.trungpd.eventticketplatform.events.repository.EventCheckerRepository;
 import com.trungpd.eventticketplatform.events.repository.EventRepository;
 import com.trungpd.eventticketplatform.identity.entity.Role;
 import com.trungpd.eventticketplatform.identity.entity.User;
+import com.trungpd.eventticketplatform.identity.repository.UserRepository;
 import com.trungpd.eventticketplatform.identity.service.IUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,7 @@ class EventCheckerServiceTest {
     @Mock private EventCheckerRepository eventCheckerRepository;
     @Mock private EventRepository eventRepository;
     @Mock private IUserService userService;
+    @Mock private UserRepository userRepository;
     @Mock private EventMapper eventMapper;
     @Mock private IEventService eventService;
 
@@ -158,7 +160,11 @@ class EventCheckerServiceTest {
 
         when(eventRepository.existsById(EVENT_ID)).thenReturn(true);
         when(eventCheckerRepository.findByEventId(EVENT_ID)).thenReturn(List.of(ec));
-        when(userService.findById(CHECKER_ID)).thenReturn(checkerUser);
+        UserRepository.UserSummaryView checkerSummary = mock(UserRepository.UserSummaryView.class);
+        when(checkerSummary.getId()).thenReturn(CHECKER_ID);
+        when(checkerSummary.getEmail()).thenReturn(checkerUser.getEmail());
+        when(checkerSummary.getFullName()).thenReturn(checkerUser.getFullName());
+        when(userRepository.findSummariesByIdIn(List.of(CHECKER_ID))).thenReturn(List.of(checkerSummary));
 
         List<EventCheckerResponse> result = eventCheckerService.findCheckersByEvent(EVENT_ID);
 
@@ -181,7 +187,7 @@ class EventCheckerServiceTest {
         when(eventCheckerRepository.findByCheckerId(CHECKER_ID)).thenReturn(List.of(ec));
         when(eventRepository.findAllById(List.of(EVENT_ID))).thenReturn(List.of(event));
         when(eventMapper.toResponse(event)).thenReturn(response);
-        when(eventService.enrichEventResponse(response)).thenReturn(response);
+        when(eventService.enrichEventResponses(List.of(response))).thenReturn(List.of(response));
 
         List<EventResponse> result = eventCheckerService.findAssignedEvents(CHECKER_ID);
 

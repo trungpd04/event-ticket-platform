@@ -41,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -159,6 +160,39 @@ public class OrderService implements IOrderService {
         return true;
     }
 
+    @Transactional
+    public int expirePendingOrders(LocalDateTime now) {
+        List<Order> expiredOrders = orderRepository.findByStatusAndExpiredAtBefore(
+                OrderStatus.PENDING_PAYMENT, now);
+        if (expiredOrders.isEmpty()) {
+            return 0;
+        }
+
+        Map<Long, List<Long>> detailIdsByOrder = orderDetailRepository.findByOrderIdIn(
+                        expiredOrders.stream().map(Order::getId).toList())
+                .stream()
+                .collect(Collectors.groupingBy(
+                        OrderDetail::getOrderId,
+                        Collectors.mapping(OrderDetail::getId, Collectors.toList())));
+        List<Long> detailIdsToRelease = new ArrayList<>();
+        int expiredCount = 0;
+
+        for (Order order : expiredOrders) {
+            if (orderRepository.expirePendingOrder(order.getId(), now) == 0) {
+                continue;
+            }
+            detailIdsToRelease.addAll(detailIdsByOrder.getOrDefault(order.getId(), List.of()));
+            if (order.getPromotionId() != null) {
+                promotionRepository.decrementUsedCount(order.getPromotionId());
+            }
+            expiredCount++;
+        }
+        if (!detailIdsToRelease.isEmpty()) {
+            ticketRepository.releaseTicketsByOrderDetailIds(detailIdsToRelease);
+        }
+        return expiredCount;
+    }
+
     @Transactional(readOnly = true)
     public OrderResponse get(Long userId, Long orderId) {
         User user = userService.findById(userId);
@@ -225,7 +259,9 @@ public class OrderService implements IOrderService {
         Page<Order> orders = status == null
                 ? orderRepository.findByCustomerId(user.getId(), pageable)
                 : orderRepository.findByCustomerIdAndStatus(user.getId(), status, pageable);
-        return paginationMapper.toPagedResponse(orders.map(this::toResponse));
+        Map<Long, OrderResponse> responses = toResponses(orders.getContent()).stream()
+                .collect(Collectors.toMap(OrderResponse::getId, Function.identity()));
+        return paginationMapper.toPagedResponse(orders.map(order -> responses.get(order.getId())));
     }
 
     private void ensureFeesSnapshot(Order order) {
@@ -367,6 +403,32 @@ public class OrderService implements IOrderService {
                 .stream()
                 .collect(Collectors.toMap(TicketType::getId, Function.identity()));
 
+        return buildResponse(order, details, ticketTypeMap);
+    }
+
+    private List<OrderResponse> toResponses(List<Order> orders) {
+        if (orders.isEmpty()) {
+            return List.of();
+        }
+        List<Long> orderIds = orders.stream().map(Order::getId).toList();
+        List<OrderDetail> details = orderDetailRepository.findByOrderIdIn(orderIds);
+        Map<Long, List<OrderDetail>> detailsByOrderId = details.stream()
+                .collect(Collectors.groupingBy(OrderDetail::getOrderId));
+        Map<Long, TicketType> ticketTypeMap = ticketTypeRepository.findAllById(
+                        details.stream().map(OrderDetail::getTicketTypeId).distinct().toList())
+                .stream()
+                .collect(Collectors.toMap(TicketType::getId, Function.identity()));
+
+        return orders.stream()
+                .map(order -> buildResponse(
+                        order,
+                        detailsByOrderId.getOrDefault(order.getId(), List.of()),
+                        ticketTypeMap))
+                .toList();
+    }
+
+    private OrderResponse buildResponse(Order order, List<OrderDetail> details,
+                                        Map<Long, TicketType> ticketTypeMap) {
         List<OrderItemResponse> items = details.stream()
                 .map(detail -> {
                     TicketType ticketType = ticketTypeMap.get(detail.getTicketTypeId());

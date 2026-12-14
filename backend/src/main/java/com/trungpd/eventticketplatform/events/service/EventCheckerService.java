@@ -12,12 +12,16 @@ import com.trungpd.eventticketplatform.events.repository.EventCheckerRepository;
 import com.trungpd.eventticketplatform.events.repository.EventRepository;
 import com.trungpd.eventticketplatform.identity.entity.Role;
 import com.trungpd.eventticketplatform.identity.entity.User;
+import com.trungpd.eventticketplatform.identity.repository.UserRepository;
 import com.trungpd.eventticketplatform.identity.service.IUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +30,7 @@ public class EventCheckerService implements IEventCheckerService {
     private final EventCheckerRepository eventCheckerRepository;
     private final EventRepository eventRepository;
     private final IUserService userService;
+    private final UserRepository userRepository;
     private final EventMapper eventMapper;
     private final IEventService eventService;
 
@@ -68,10 +73,24 @@ public class EventCheckerService implements IEventCheckerService {
             throw new NotFoundException("error.event.not-found");
         }
         List<EventChecker> checkers = eventCheckerRepository.findByEventId(eventId);
+        if (checkers.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, UserRepository.UserSummaryView> users = userRepository.findSummariesByIdIn(
+                        checkers.stream().map(EventChecker::getCheckerId).toList())
+                .stream()
+                .collect(Collectors.toMap(UserRepository.UserSummaryView::getId, Function.identity()));
         return checkers.stream()
                 .map(ec -> {
-                    User user = userService.findById(ec.getCheckerId());
-                    return toResponse(ec, user);
+                    UserRepository.UserSummaryView user = users.get(ec.getCheckerId());
+                    return EventCheckerResponse.builder()
+                            .id(ec.getId())
+                            .eventId(ec.getEventId())
+                            .checkerId(ec.getCheckerId())
+                            .checkerEmail(user == null ? null : user.getEmail())
+                            .checkerFullName(user == null ? null : user.getFullName())
+                            .createdAt(ec.getCreatedAt())
+                            .build();
                 })
                 .toList();
     }
@@ -84,10 +103,10 @@ public class EventCheckerService implements IEventCheckerService {
                 .distinct()
                 .toList();
 
-        return eventRepository.findAllById(eventIds).stream()
+        List<EventResponse> responses = eventRepository.findAllById(eventIds).stream()
                 .map(eventMapper::toResponse)
-                .map(eventService::enrichEventResponse)
                 .toList();
+        return eventService.enrichEventResponses(responses);
     }
 
     private EventCheckerResponse toResponse(EventChecker eventChecker, User checker) {
