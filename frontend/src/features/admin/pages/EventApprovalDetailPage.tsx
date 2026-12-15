@@ -26,7 +26,7 @@ import { getEventDetail, getFeePolicies, updateEventFeePolicy, updateEventStatus
 
 // types
 import { AdminEventDetail, EventStatus, FeePolicy } from 'features/admin/types/admin';
-import { formatCurrency, formatDateTime } from 'utils/format';
+import { formatDateTime } from 'utils/format';
 
 // ==============================|| EVENT APPROVAL DETAIL PAGE ||============================== //
 
@@ -223,10 +223,7 @@ export default function EventApprovalDetailPage() {
                 {feePolicies.map((policy) => (
                   <MenuItem key={policy.id} value={policy.id}>
                     {policy.name} — {intl.formatMessage({ id: 'admin.feePolicies.commissionRate' })}:{' '}
-                    {(Number(policy.organizerCommissionRate) * 100).toLocaleString(intl.locale, { maximumFractionDigits: 2 })}% —{' '}
-                    {intl.formatMessage({ id: 'admin.feePolicies.customerFeeRate' })}:{' '}
-                    {(Number(policy.customerFeeRate) * 100).toLocaleString(intl.locale, { maximumFractionDigits: 2 })}% —{' '}
-                    {intl.formatMessage({ id: 'admin.feePolicies.customerFlatFee' })}: {formatCurrency(policy.customerFlatFee, intl.locale)}
+                    {(Number(policy.organizerCommissionRate) * 100).toLocaleString(intl.locale, { maximumFractionDigits: 2 })}%
                   </MenuItem>
                 ))}
               </Select>
@@ -269,22 +266,6 @@ export default function EventApprovalDetailPage() {
                           </Typography>
                           <Typography variant="h6" fontWeight={800}>
                             {(Number(policy.organizerCommissionRate) * 100).toLocaleString(intl.locale, { maximumFractionDigits: 2 })}%
-                          </Typography>
-                        </Grid>
-                        <Grid size={{ xs: 12, md: 4 }}>
-                          <Typography variant="body2" color="text.secondary">
-                            {intl.formatMessage({ id: 'admin.feePolicies.customerFeeRate' })}
-                          </Typography>
-                          <Typography variant="h6" fontWeight={800}>
-                            {(Number(policy.customerFeeRate) * 100).toLocaleString(intl.locale, { maximumFractionDigits: 2 })}%
-                          </Typography>
-                        </Grid>
-                        <Grid size={{ xs: 12, md: 4 }}>
-                          <Typography variant="body2" color="text.secondary">
-                            {intl.formatMessage({ id: 'admin.feePolicies.customerFlatFee' })}
-                          </Typography>
-                          <Typography variant="h6" fontWeight={800}>
-                            {formatCurrency(policy.customerFlatFee, intl.locale)}
                           </Typography>
                         </Grid>
                       </Grid>
