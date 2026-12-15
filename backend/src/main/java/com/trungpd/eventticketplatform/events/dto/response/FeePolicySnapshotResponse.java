@@ -10,7 +10,5 @@ import java.math.BigDecimal;
 public class FeePolicySnapshotResponse {
 
     private BigDecimal organizerCommissionRate;
-    private BigDecimal customerFeeRate;
-    private Long customerFlatFee;
 
 }

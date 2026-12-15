@@ -17,11 +17,15 @@ public interface FeePolicyMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "customerFeeRate", ignore = true)
+    @Mapping(target = "customerFlatFee", ignore = true)
     FeePolicy toEntity(FeePolicyRequest request);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "customerFeeRate", ignore = true)
+    @Mapping(target = "customerFlatFee", ignore = true)
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void updateEntityFromRequest(FeePolicyRequest request, @MappingTarget FeePolicy feePolicy);
 
