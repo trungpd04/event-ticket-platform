@@ -100,6 +100,7 @@ export default function AuthLogin() {
                   id="email-login"
                   name="email"
                   type="email"
+                  inputProps={{ 'data-testid': 'login-email' }}
                   label={intl.formatMessage({ id: 'auth.login.email' })}
                   value={values.email}
                   onBlur={handleBlur}
@@ -120,6 +121,7 @@ export default function AuthLogin() {
                   id="password-login"
                   name="password"
                   type={showPassword ? 'text' : 'password'}
+                  inputProps={{ 'data-testid': 'login-password' }}
                   label={intl.formatMessage({ id: 'auth.login.password' })}
                   value={values.password}
                   onBlur={handleBlur}
@@ -164,11 +166,14 @@ export default function AuthLogin() {
               </Grid>
               {errors.submit && (
                 <Grid size={12}>
-                  <FormHelperText error>{errors.submit}</FormHelperText>
+                  <FormHelperText error data-testid="login-error">
+                    {errors.submit}
+                  </FormHelperText>
                 </Grid>
               )}
               <Grid size={12}>
                 <EventButton
+                  data-testid="login-submit"
                   disabled={isSubmitting}
                   fullWidth
                   type="submit"

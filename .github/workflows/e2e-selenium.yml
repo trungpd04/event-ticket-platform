@@ -1,0 +1,49 @@
+name: Selenium E2E
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  login-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      E2E_BASE_URL: https://test.letticket.live
+      E2E_ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      E2E_ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+      E2E_ORGANIZER_EMAIL: ${{ secrets.E2E_ORGANIZER_EMAIL }}
+      E2E_ORGANIZER_PASSWORD: ${{ secrets.E2E_ORGANIZER_PASSWORD }}
+      E2E_CUSTOMER_EMAIL: ${{ secrets.E2E_CUSTOMER_EMAIL }}
+      E2E_CUSTOMER_PASSWORD: ${{ secrets.E2E_CUSTOMER_PASSWORD }}
+      E2E_EVENT_ID: ${{ vars.E2E_EVENT_ID }}
+      E2E_ORDER_ID: ${{ vars.E2E_ORDER_ID }}
+      E2E_UPDATE_REQUEST_ID: ${{ vars.E2E_UPDATE_REQUEST_ID }}
+      E2E_HEADLESS: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: e2e-tests/pom.xml
+
+      - name: Run Selenium tests
+        working-directory: e2e-tests
+        run: ./mvnw --batch-mode --no-transfer-progress test
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: selenium-failure-artifacts
+          path: e2e-tests/target/selenium-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
