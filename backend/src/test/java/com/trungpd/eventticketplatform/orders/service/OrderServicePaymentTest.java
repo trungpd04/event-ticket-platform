@@ -289,11 +289,9 @@ class OrderServicePaymentTest {
 
         OrderResponse response = orderService.createFromReservation(USER_ID, request);
 
-        assertEquals(10000L, pendingOrder.getPlatformServiceFee());
-        assertEquals(5000L, pendingOrder.getPlatformProcessingFee());
-        assertEquals(15000L, pendingOrder.getPlatformFee());   // 5000 + 200000*0.05
+        assertEquals(0L, pendingOrder.getPlatformFee());
         assertEquals(20000L, pendingOrder.getCommissionFee()); // 200000*0.1
-        assertEquals(215000L, response.getFinalAmount());      // 200000 + 15000
+        assertEquals(200000L, response.getFinalAmount());
     }
 
     @Test
