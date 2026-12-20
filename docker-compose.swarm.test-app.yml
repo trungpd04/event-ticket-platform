@@ -1,5 +1,3 @@
-version: '3.8'
-
 # Test application stack: nginx, frontend, backend API, background process.
 #
 # - Public TLS is terminated by the shared edge stack (docker-compose.swarm.edge.yml).
