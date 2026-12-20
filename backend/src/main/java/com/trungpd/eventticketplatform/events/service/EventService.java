@@ -50,7 +50,6 @@ import com.trungpd.eventticketplatform.ticketing.service.TicketQrService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -225,7 +224,6 @@ public class EventService implements IEventService {
         return paginationMapper.toPagedResponse(responsePage);
     }
 
-    @Cacheable(value = "events", key = "#id")
     @Transactional(readOnly = true)
     public EventDetailResponse getEventDetail(Long id) {
         Event event = eventRepository.findById(id)
@@ -493,42 +491,6 @@ public class EventService implements IEventService {
         event.setStatus(EventStatus.CLOSED);
         Event updated = eventRepository.save(event);
         return enrichEventResponse(eventMapper.toResponse(updated));
-    }
-
-    @CacheEvict(value = "events", allEntries = true)
-    @Transactional
-    public int startOngoingEvents() {
-        LocalDateTime now = LocalDateTime.now();
-        List<Event> events = eventRepository.findByStatusAndStartTimeLessThanEqual(
-                EventStatus.PUBLISHED, now);
-
-        if (events.isEmpty()) {
-            return 0;
-        }
-
-        events.forEach(event -> event.setStatus(EventStatus.ONGOING));
-        eventRepository.saveAll(events);
-
-        log.info("Started {} event(s) to ONGOING status", events.size());
-        return events.size();
-    }
-
-    @CacheEvict(value = "events", allEntries = true)
-    @Transactional
-    public int finishEvents() {
-        LocalDateTime now = LocalDateTime.now();
-        List<Event> events = eventRepository.findByStatusAndEndTimeLessThanEqual(
-                EventStatus.ONGOING, now);
-
-        if (events.isEmpty()) {
-            return 0;
-        }
-
-        events.forEach(event -> event.setStatus(EventStatus.CLOSED));
-        eventRepository.saveAll(events);
-
-        log.info("Closed {} finished event(s)", events.size());
-        return events.size();
     }
 
     @CacheEvict(value = "events", key = "#id")

@@ -1,6 +1,6 @@
 version: '3.8'
 
-# Test application stack: nginx, frontend, backend.
+# Test application stack: nginx, frontend, backend API, background process.
 #
 # - Public TLS is terminated by the shared edge stack (docker-compose.swarm.edge.yml).
 #   This nginx only serves HTTP inside the overlay network, so it publishes no
@@ -104,6 +104,36 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+    networks:
+      - event-ticket-network-test
+
+  process:
+    image: ${PROCESS_IMAGE}
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Ho_Chi_Minh
+      SPRING_DATASOURCE_URL: jdbc:postgresql://event-ticket-test-db_postgres:5432/event_ticket_test
+      ADMIN_SEEDER_ENABLED: "true"
+    secrets:
+      - db_password
+      - mail_username
+      - mail_password
+      - admin_email
+      - admin_password
+    stop_grace_period: 30s
+    deploy:
+      replicas: 1
+      update_config:
+        parallelism: 1
+        delay: 5s
+        order: stop-first
+        failure_action: rollback
+        monitor: 90s
+        max_failure_ratio: 0
+      restart_policy:
+        condition: any
+        delay: 5s
+        max_attempts: 3
     networks:
       - event-ticket-network-test
 

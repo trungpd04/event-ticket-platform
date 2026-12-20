@@ -14,7 +14,7 @@ case "${DEPLOY_ENV-}" in
     ;;
 esac
 
-if [ -z "${BACKEND_IMAGE-}" ] && [ -z "${FRONTEND_IMAGE-}" ]; then
+if [ -z "${BACKEND_IMAGE-}" ] && [ -z "${PROCESS_IMAGE-}" ] && [ -z "${FRONTEND_IMAGE-}" ]; then
   echo "ERROR: provide at least one digest-pinned image" >&2
   exit 1
 fi
@@ -67,6 +67,14 @@ if [ -n "${BACKEND_IMAGE-}" ]; then
   docker service update --with-registry-auth --image "$BACKEND_IMAGE" "$backend_service"
   sleep 2
   wait_for_service "$backend_service"
+fi
+
+if [ -n "${PROCESS_IMAGE-}" ]; then
+  validate_image "$PROCESS_IMAGE" process
+  process_service="${app_stack}_process"
+  docker service update --with-registry-auth --image "$PROCESS_IMAGE" "$process_service"
+  sleep 2
+  wait_for_service "$process_service"
 fi
 
 if [ -n "${FRONTEND_IMAGE-}" ]; then

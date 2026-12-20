@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-required_variables="DEPLOY_ENV GHCR_OWNER GHCR_TOKEN SWARM_ADVERTISE_ADDR BACKEND_CHANGED FRONTEND_CHANGED APP_INFRA_CHANGED DB_INFRA_CHANGED EDGE_INFRA_CHANGED"
+required_variables="DEPLOY_ENV GHCR_OWNER GHCR_TOKEN SWARM_ADVERTISE_ADDR BACKEND_CHANGED PROCESS_CHANGED FRONTEND_CHANGED APP_INFRA_CHANGED DB_INFRA_CHANGED EDGE_INFRA_CHANGED"
 for variable_name in $required_variables; do
   eval "variable_value=\${$variable_name-}"
   if [ -z "$variable_value" ]; then
@@ -188,6 +188,7 @@ if ! docker ps --format '{{.Names}}' | grep -qx "$tunnel_name"; then
 fi
 
 backend_service="${app_stack}_backend"
+process_service="${app_stack}_process"
 frontend_service="${app_stack}_frontend"
 app_nginx_service="${app_stack}_nginx"
 
@@ -196,27 +197,33 @@ if [ "$BACKEND_CHANGED" = "true" ]; then
 else
   BE_IMAGE=$(current_image "$backend_service")
 fi
+if [ "$PROCESS_CHANGED" = "true" ]; then
+  PROCESS_IMAGE=${PROCESS_IMAGE:?PROCESS_IMAGE is required when process changed}
+else
+  PROCESS_IMAGE=$(current_image "$process_service")
+fi
 if [ "$FRONTEND_CHANGED" = "true" ]; then
   FE_IMAGE=${FRONTEND_IMAGE:?FRONTEND_IMAGE is required when frontend changed}
 else
   FE_IMAGE=$(current_image "$frontend_service")
 fi
-export BE_IMAGE FE_IMAGE
+export BE_IMAGE PROCESS_IMAGE FE_IMAGE
 
 if [ "$APP_INFRA_CHANGED" = "true" ]; then
   validate_running_nginx "$app_nginx_service"
 fi
 
-if [ "$BACKEND_CHANGED" = "true" ] || [ "$FRONTEND_CHANGED" = "true" ] || [ "$APP_INFRA_CHANGED" = "true" ] || ! service_exists "$backend_service"; then
+if [ "$BACKEND_CHANGED" = "true" ] || [ "$PROCESS_CHANGED" = "true" ] || [ "$FRONTEND_CHANGED" = "true" ] || [ "$APP_INFRA_CHANGED" = "true" ] || ! service_exists "$backend_service" || ! service_exists "$process_service"; then
   rendered_manifest=$(mktemp "$config_dir/${app_manifest}.rendered.XXXXXX")
   trap 'rm -f "$rendered_manifest"' EXIT HUP INT TERM
-  envsubst '${BE_IMAGE} ${FE_IMAGE} ${DB_PASSWORD_SECRET} ${JWT_SECRET_SECRET} ${GOOGLE_CLIENT_ID_SECRET} ${MAIL_USERNAME_SECRET} ${MAIL_PASSWORD_SECRET} ${ADMIN_EMAIL_SECRET} ${ADMIN_PASSWORD_SECRET} ${CLOUDINARY_CLOUD_NAME_SECRET} ${CLOUDINARY_API_KEY_SECRET} ${CLOUDINARY_API_SECRET_SECRET} ${SEPAY_WEBHOOK_SECRET_SECRET} ${SEPAY_ACCOUNT_NUMBER_SECRET} ${SEPAY_BANK_CODE_SECRET} ${SEPAY_PAYMENT_PREFIX_SECRET}' < "$config_dir/$app_manifest" > "$rendered_manifest"
+  envsubst '${BE_IMAGE} ${PROCESS_IMAGE} ${FE_IMAGE} ${DB_PASSWORD_SECRET} ${JWT_SECRET_SECRET} ${GOOGLE_CLIENT_ID_SECRET} ${MAIL_USERNAME_SECRET} ${MAIL_PASSWORD_SECRET} ${ADMIN_EMAIL_SECRET} ${ADMIN_PASSWORD_SECRET} ${CLOUDINARY_CLOUD_NAME_SECRET} ${CLOUDINARY_API_KEY_SECRET} ${CLOUDINARY_API_SECRET_SECRET} ${SEPAY_WEBHOOK_SECRET_SECRET} ${SEPAY_ACCOUNT_NUMBER_SECRET} ${SEPAY_BANK_CODE_SECRET} ${SEPAY_PAYMENT_PREFIX_SECRET}' < "$config_dir/$app_manifest" > "$rendered_manifest"
   docker stack deploy -c "$rendered_manifest" "$app_stack" --with-registry-auth
   rm -f "$rendered_manifest"
   trap - EXIT HUP INT TERM
 
   sleep 2
   wait_for_service "$backend_service"
+  wait_for_service "$process_service"
   wait_for_service "$frontend_service"
   wait_for_service "$app_nginx_service"
   if [ "$APP_INFRA_CHANGED" = "true" ]; then
@@ -243,4 +250,4 @@ if [ "$EDGE_INFRA_CHANGED" = "true" ] || ! service_exists "$edge_service"; then
 fi
 
 echo "Deployment completed with digest-pinned application images:"
-docker service inspect --format '{{.Spec.Name}} {{.Spec.TaskTemplate.ContainerSpec.Image}}' "$backend_service" "$frontend_service"
+docker service inspect --format '{{.Spec.Name}} {{.Spec.TaskTemplate.ContainerSpec.Image}}' "$backend_service" "$process_service" "$frontend_service"
