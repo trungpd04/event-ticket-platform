@@ -27,7 +27,7 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
                 FROM tickets
                 WHERE ticket_type_id = :ticketTypeId
                   AND event_id = :eventId
-                  AND (status = 'AVAILABLE' OR (status = 'RESERVED' AND reserved_until < NOW()))
+                  AND status = 'AVAILABLE'
                 ORDER BY id
                 LIMIT :quantity
                 FOR UPDATE SKIP LOCKED
@@ -64,7 +64,7 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
             SELECT COUNT(*) FROM tickets
             WHERE ticket_type_id = :ticketTypeId
               AND event_id = :eventId
-              AND (status = 'AVAILABLE' OR (status = 'RESERVED' AND reserved_until < NOW()))
+              AND status = 'AVAILABLE'
             """, nativeQuery = true)
     int countTakeable(@Param("ticketTypeId") Long ticketTypeId, @Param("eventId") Long eventId);
 

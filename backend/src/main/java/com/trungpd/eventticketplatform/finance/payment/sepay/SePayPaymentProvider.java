@@ -2,6 +2,7 @@ package com.trungpd.eventticketplatform.finance.payment.sepay;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.trungpd.eventticketplatform.common.constant.Constants;
+import com.trungpd.eventticketplatform.common.exception.BusinessException;
 import com.trungpd.eventticketplatform.common.util.DataUtils;
 import com.trungpd.eventticketplatform.events.entity.Event;
 import com.trungpd.eventticketplatform.events.entity.OptionSetValue;
@@ -19,6 +20,7 @@ import com.trungpd.eventticketplatform.identity.entity.User;
 import com.trungpd.eventticketplatform.identity.service.IEmailService;
 import com.trungpd.eventticketplatform.identity.service.IUserService;
 import com.trungpd.eventticketplatform.orders.entity.Order;
+import com.trungpd.eventticketplatform.orders.entity.OrderDetail;
 import com.trungpd.eventticketplatform.orders.enums.OrderStatus;
 import com.trungpd.eventticketplatform.orders.repository.OrderDetailRepository;
 import com.trungpd.eventticketplatform.orders.repository.OrderRepository;
@@ -197,17 +199,21 @@ public class SePayPaymentProvider implements PaymentProvider {
     }
 
     private void confirmTickets(Order order) {
-        List<Long> detailIds = orderDetailRepository.findByOrderId(order.getId()).stream()
-                .map(com.trungpd.eventticketplatform.orders.entity.OrderDetail::getId)
-                .toList();
+        List<OrderDetail> details = orderDetailRepository.findByOrderId(order.getId());
+        List<Long> detailIds = details.stream()
+                .map(OrderDetail::getId).toList();
         if (detailIds.isEmpty()) {
-            return;
+            throw new BusinessException("error.ticket.not-enough-reserved");
         }
 
+        int expected = details.stream()
+                .mapToInt(OrderDetail::getQuantity)
+                .sum();
         int confirmed = ticketRepository.markPaidByOrderDetailIds(detailIds);
-        if (confirmed == 0) {
-            log.warn("No reserved tickets found to confirm for order {}", order.getId());
-            return;
+        if (confirmed != expected) {
+            log.error("Confirmed {}/{} reserved tickets for order {}; rolling payment back",
+                    confirmed, expected, order.getId());
+            throw new BusinessException("error.ticket.not-enough-reserved");
         }
 
         Event event = eventRepository.findById(order.getEventId())

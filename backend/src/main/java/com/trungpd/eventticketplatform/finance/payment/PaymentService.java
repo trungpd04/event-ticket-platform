@@ -35,7 +35,7 @@ public class PaymentService implements IPaymentService {
                 .orElseThrow(() -> new NotFoundException("error.order.not-found"));
 
         validateOwner(order, user.getId());
-        orderService.expireIfPending(orderId, LocalDateTime.now());
+        orderService.expireIfPending(orderId);
         order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new NotFoundException("error.order.not-found"));
         validateNotExpired(order);
@@ -95,7 +95,7 @@ public class PaymentService implements IPaymentService {
 
         validateOwner(order, user.getId());
         LocalDateTime now = LocalDateTime.now();
-        orderService.expireIfPending(orderId, now);
+        orderService.expireIfPending(orderId);
         order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new NotFoundException("error.order.not-found"));
 

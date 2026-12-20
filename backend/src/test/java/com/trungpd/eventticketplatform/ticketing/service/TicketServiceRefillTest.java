@@ -12,6 +12,7 @@ import com.trungpd.eventticketplatform.orders.entity.OrderDetail;
 import com.trungpd.eventticketplatform.orders.enums.OrderStatus;
 import com.trungpd.eventticketplatform.orders.repository.OrderDetailRepository;
 import com.trungpd.eventticketplatform.orders.repository.OrderRepository;
+import com.trungpd.eventticketplatform.orders.service.IOrderService;
 import com.trungpd.eventticketplatform.ticketing.dto.request.ReserveTicketRequest;
 import com.trungpd.eventticketplatform.ticketing.dto.request.ReservationItemRequest;
 import com.trungpd.eventticketplatform.ticketing.dto.response.ReserveTicketResponse;
@@ -62,6 +63,8 @@ class TicketServiceRefillTest {
     private OrderRepository orderRepository;
     @Mock
     private OrderDetailRepository orderDetailRepository;
+    @Mock
+    private IOrderService orderService;
     @Mock
     private IUserService userService;
     @Mock

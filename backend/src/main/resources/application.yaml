@@ -11,8 +11,6 @@ ticket:
 
 payment:
   provider: ${PAYMENT_PROVIDER:SEPAY}
-  mock:
-    enabled: ${MOCK_PAYMENT_ENABLED:false}
   sepay:
     enabled: ${SEPAY_ENABLED:false}
     webhook-secret: ${SEPAY_WEBHOOK_SECRET:}
