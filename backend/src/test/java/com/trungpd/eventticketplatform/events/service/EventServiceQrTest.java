@@ -37,7 +37,6 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -46,11 +45,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
- * Unit test cho các hành vi QR / vòng đờ i sự kiện trong EventService.
+ * Unit test cho các hành vi QR trong EventService.
  *
  * - publishEvent phải sinh secret key khi duyệt lần đầu.
  * - publishEvent không được sinh lại key nếu đã có.
- * - finishEvents chuyển ONGOING -> CLOSED khi event đã hết giờ.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -138,40 +136,6 @@ class EventServiceQrTest {
 
         assertEquals("existing-secret", pendingReviewEvent.getSecretKey());
         verify(ticketQrService, never()).generateSecretKey();
-    }
-
-    @Test
-    void finishEvents_shouldCloseOngoingEventsPassedEndTime() {
-        Event ongoing1 = new Event();
-        ongoing1.setId(2L);
-        ongoing1.setStatus(EventStatus.ONGOING);
-        ongoing1.setEndTime(LocalDateTime.now().minusMinutes(1));
-
-        Event ongoing2 = new Event();
-        ongoing2.setId(3L);
-        ongoing2.setStatus(EventStatus.ONGOING);
-        ongoing2.setEndTime(LocalDateTime.now().minusMinutes(10));
-
-        when(eventRepository.findByStatusAndEndTimeLessThanEqual(eq(EventStatus.ONGOING), any()))
-                .thenReturn(List.of(ongoing1, ongoing2));
-
-        int closed = eventService.finishEvents();
-
-        assertEquals(2, closed);
-        assertEquals(EventStatus.CLOSED, ongoing1.getStatus());
-        assertEquals(EventStatus.CLOSED, ongoing2.getStatus());
-        verify(eventRepository).saveAll(List.of(ongoing1, ongoing2));
-    }
-
-    @Test
-    void finishEvents_shouldReturnZero_whenNoFinishedEvents() {
-        when(eventRepository.findByStatusAndEndTimeLessThanEqual(eq(EventStatus.ONGOING), any()))
-                .thenReturn(List.of());
-
-        int closed = eventService.finishEvents();
-
-        assertEquals(0, closed);
-        verify(eventRepository, never()).saveAll(any());
     }
 
     @Test

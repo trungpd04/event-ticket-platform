@@ -13,6 +13,7 @@ import com.trungpd.eventticketplatform.orders.entity.OrderDetail;
 import com.trungpd.eventticketplatform.orders.enums.OrderStatus;
 import com.trungpd.eventticketplatform.orders.repository.OrderDetailRepository;
 import com.trungpd.eventticketplatform.orders.repository.OrderRepository;
+import com.trungpd.eventticketplatform.orders.service.IOrderService;
 import com.trungpd.eventticketplatform.ticketing.dto.request.ReservationItemRequest;
 import com.trungpd.eventticketplatform.ticketing.dto.request.ReserveTicketRequest;
 import com.trungpd.eventticketplatform.ticketing.dto.response.ReserveTicketResponse;
@@ -66,6 +67,7 @@ class TicketServiceReservationTest {
     @Mock private EventRepository eventRepository;
     @Mock private OrderRepository orderRepository;
     @Mock private OrderDetailRepository orderDetailRepository;
+    @Mock private IOrderService orderService;
     @Mock private IUserService userService;
     @Mock private OptionSetValueRepository optionSetValueRepository;
 
@@ -160,6 +162,7 @@ class TicketServiceReservationTest {
         assertEquals(200000L, response.getTotalAmount());
         assertNotNull(response.getReservedUntil());
 
+        verify(orderService).expirePendingOrdersForEvent(1L);
         verify(orderRepository, times(2)).save(any(Order.class));
         verify(orderDetailRepository).saveAll(anyList());
         verify(ticketRepository).reserveTickets(10L, 1L, 2, response.getReservedUntil(), 200L);
@@ -265,14 +268,14 @@ class TicketServiceReservationTest {
 
         when(userService.findById(1L)).thenReturn(user);
         when(orderRepository.findByOrderCode("RES-123")).thenReturn(Optional.of(order));
+        when(orderRepository.cancelPendingOrder(100L)).thenReturn(1);
         when(orderDetailRepository.findByOrderId(100L)).thenReturn(List.of(detail));
         when(ticketRepository.releaseTicketsByOrderDetailId(200L)).thenReturn(2);
 
         ticketService.releaseTickets(1L, "RES-123");
 
-        assertEquals(OrderStatus.CANCELLED, order.getStatus());
+        verify(orderRepository).cancelPendingOrder(100L);
         verify(ticketRepository).releaseTicketsByOrderDetailId(200L);
-        verify(orderRepository).save(order);
     }
 
     @Test

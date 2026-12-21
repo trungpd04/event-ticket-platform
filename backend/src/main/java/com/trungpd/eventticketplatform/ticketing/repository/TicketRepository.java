@@ -27,7 +27,7 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
                 FROM tickets
                 WHERE ticket_type_id = :ticketTypeId
                   AND event_id = :eventId
-                  AND (status = 'AVAILABLE' OR (status = 'RESERVED' AND reserved_until < NOW()))
+                  AND status = 'AVAILABLE'
                 ORDER BY id
                 LIMIT :quantity
                 FOR UPDATE SKIP LOCKED
@@ -64,7 +64,7 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
             SELECT COUNT(*) FROM tickets
             WHERE ticket_type_id = :ticketTypeId
               AND event_id = :eventId
-              AND (status = 'AVAILABLE' OR (status = 'RESERVED' AND reserved_until < NOW()))
+              AND status = 'AVAILABLE'
             """, nativeQuery = true)
     int countTakeable(@Param("ticketTypeId") Long ticketTypeId, @Param("eventId") Long eventId);
 
@@ -81,8 +81,5 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     @Modifying
     @Query("UPDATE Ticket t SET t.status = com.trungpd.eventticketplatform.ticketing.enums.TicketStatus.USED WHERE t.id = :id AND t.status = com.trungpd.eventticketplatform.ticketing.enums.TicketStatus.PAID")
     int markUsed(@Param("id") Long id);
-
-    @Query("SELECT t FROM Ticket t WHERE t.status = :status AND t.qrCode IS NOT NULL AND t.qrCode NOT LIKE :prefix")
-    List<Ticket> findPaidTicketsWithLegacyQr(@Param("status") com.trungpd.eventticketplatform.ticketing.enums.TicketStatus status, @Param("prefix") String prefix);
 
 }

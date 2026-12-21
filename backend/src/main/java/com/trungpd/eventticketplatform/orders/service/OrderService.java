@@ -10,11 +10,8 @@ import com.trungpd.eventticketplatform.events.repository.EventRepository;
 import com.trungpd.eventticketplatform.events.repository.PromotionRepository;
 import com.trungpd.eventticketplatform.identity.entity.Role;
 import com.trungpd.eventticketplatform.identity.entity.User;
-import com.trungpd.eventticketplatform.identity.service.IEmailService;
 import com.trungpd.eventticketplatform.identity.service.IUserService;
 import com.trungpd.eventticketplatform.orders.dto.request.CreateOrderRequest;
-import com.trungpd.eventticketplatform.orders.dto.request.MockPaymentRequest;
-import com.trungpd.eventticketplatform.orders.dto.response.MockPaymentResponse;
 import com.trungpd.eventticketplatform.orders.dto.response.OrderItemResponse;
 import com.trungpd.eventticketplatform.orders.dto.response.OrderResponse;
 import com.trungpd.eventticketplatform.orders.dto.response.OrderTicketResponse;
@@ -29,12 +26,10 @@ import com.trungpd.eventticketplatform.ticketing.enums.TicketStatus;
 import com.trungpd.eventticketplatform.ticketing.repository.TicketRepository;
 import com.trungpd.eventticketplatform.ticketing.repository.TicketTypeRepository;
 import com.trungpd.eventticketplatform.ticketing.service.TicketQrService;
-import com.trungpd.eventticketplatform.ticketing.service.TicketEmailTemplate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,7 +54,6 @@ public class OrderService implements IOrderService {
     private final IUserService userService;
     private final EventRepository eventRepository;
     private final PromotionRepository promotionRepository;
-    private final IEmailService emailService;
     private final PaginationMapper paginationMapper;
     private final TicketQrService ticketQrService;
 
@@ -77,78 +71,20 @@ public class OrderService implements IOrderService {
     }
 
     @Transactional
-    public MockPaymentResponse mockPay(Long userId, Long orderId, MockPaymentRequest request) {
-        User user = userService.findById(userId);
-        Order order = findOwned(orderId, user.getId());
-        validatePending(order);
-        validateNotExpired(order);
-
-        if (!"MOCK_VNPAY".equalsIgnoreCase(request.getPaymentMethod())) {
-            throw new BusinessException("error.order.invalid-payment-method");
-        }
-
-        List<OrderDetail> details = orderDetailRepository.findByOrderId(order.getId());
-        List<Long> detailIds = details.stream().map(OrderDetail::getId).toList();
-        List<Ticket> tickets = ticketRepository.findByOrderDetailIdIn(detailIds);
-        int expectedQuantity = details.stream().mapToInt(OrderDetail::getQuantity).sum();
-
-        if (tickets.size() < expectedQuantity) {
-            throw new BusinessException("error.ticket.not-enough-reserved");
-        }
-        if (tickets.stream().anyMatch(t -> t.getStatus() != TicketStatus.RESERVED)) {
-            throw new BusinessException("error.ticket.invalid-status");
-        }
-
-        Event event = eventRepository.findById(order.getEventId())
-                .orElseThrow(() -> new NotFoundException("error.event.not-found"));
-
-        LocalDateTime paidAt = LocalDateTime.now();
-        tickets.forEach(ticket -> {
-            ticket.setStatus(TicketStatus.PAID);
-            ticket.setReservedUntil(null);
-            ticket.setQrCode(ticketQrService.generate(ticket, order, event));
-        });
-        ticketRepository.saveAll(tickets);
-
-        order.setStatus(OrderStatus.PAID);
-        order.setPaidAt(paidAt);
-        orderRepository.save(order);
-
-        if (order.getPromotionId() != null) {
-            int updated = promotionRepository.incrementUsedCount(order.getPromotionId());
-            if (updated == 0) {
-                throw new BusinessException("error.promotion.usage-limit-exceeded");
-            }
-        }
-
-        emailService.sendTicketEmail(user.getEmail(), TicketEmailTemplate.subject(order, event),
-                TicketEmailTemplate.body(order, event, tickets));
-
-        return MockPaymentResponse.builder()
-                .orderId(order.getId())
-                .status(order.getStatus())
-                .paidAt(paidAt)
-                .finalAmount(order.getFinalAmount())
-                .message(request.getReturnMessage() != null && !request.getReturnMessage().isBlank()
-                        ? request.getReturnMessage()
-                        : "Payment successful (mock)")
-                .build();
-    }
-
-    @Transactional
     public void cancel(Long userId, Long orderId) {
         User user = userService.findById(userId);
         Order order = findOwned(orderId, user.getId());
         validatePending(order);
         validateNotExpired(order);
+        if (orderRepository.cancelPendingOrder(order.getId()) == 0) {
+            throw new BusinessException("error.order.cannot-pay");
+        }
         release(order);
-        order.setStatus(OrderStatus.CANCELLED);
-        orderRepository.save(order);
     }
 
     @Transactional
-    public boolean expireIfPending(Long orderId, LocalDateTime now) {
-        int updated = orderRepository.expirePendingOrder(orderId, now);
+    public boolean expireIfPending(Long orderId) {
+        int updated = orderRepository.expirePendingOrder(orderId);
         if (updated == 0) {
             return false;
         }
@@ -161,9 +97,16 @@ public class OrderService implements IOrderService {
     }
 
     @Transactional
-    public int expirePendingOrders(LocalDateTime now) {
-        List<Order> expiredOrders = orderRepository.findByStatusAndExpiredAtBefore(
-                OrderStatus.PENDING_PAYMENT, now);
+    public int expirePendingOrders() {
+        return expireOrders(orderRepository.findExpiredPendingOrders());
+    }
+
+    @Transactional
+    public int expirePendingOrdersForEvent(Long eventId) {
+        return expireOrders(orderRepository.findExpiredPendingOrdersByEventId(eventId));
+    }
+
+    private int expireOrders(List<Order> expiredOrders) {
         if (expiredOrders.isEmpty()) {
             return 0;
         }
@@ -178,7 +121,7 @@ public class OrderService implements IOrderService {
         int expiredCount = 0;
 
         for (Order order : expiredOrders) {
-            if (orderRepository.expirePendingOrder(order.getId(), now) == 0) {
+            if (orderRepository.expirePendingOrder(order.getId()) == 0) {
                 continue;
             }
             detailIdsToRelease.addAll(detailIdsByOrder.getOrDefault(order.getId(), List.of()));

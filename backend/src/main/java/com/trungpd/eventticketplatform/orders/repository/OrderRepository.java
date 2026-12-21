@@ -25,7 +25,22 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     Page<Order> findByCustomerIdAndStatus(Long customerId, OrderStatus status, Pageable pageable);
 
-    List<Order> findByStatusAndExpiredAtBefore(OrderStatus status, LocalDateTime expiredAt);
+    @Query("""
+            SELECT o FROM Order o
+            WHERE o.status = com.trungpd.eventticketplatform.orders.enums.OrderStatus.PENDING_PAYMENT
+              AND o.expiredAt IS NOT NULL
+              AND o.expiredAt <= CURRENT_TIMESTAMP
+            """)
+    List<Order> findExpiredPendingOrders();
+
+    @Query("""
+            SELECT o FROM Order o
+            WHERE o.eventId = :eventId
+              AND o.status = com.trungpd.eventticketplatform.orders.enums.OrderStatus.PENDING_PAYMENT
+              AND o.expiredAt IS NOT NULL
+              AND o.expiredAt <= CURRENT_TIMESTAMP
+            """)
+    List<Order> findExpiredPendingOrdersByEventId(@Param("eventId") Long eventId);
 
     List<Order> findByEventIdAndStatus(Long eventId, OrderStatus status);
 
@@ -45,11 +60,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             WHERE o.id = :orderId
               AND o.status = com.trungpd.eventticketplatform.orders.enums.OrderStatus.PENDING_PAYMENT
               AND o.expiredAt IS NOT NULL
-              AND o.expiredAt <= :now
+              AND o.expiredAt <= CURRENT_TIMESTAMP
             """)
-    int expirePendingOrder(
-            @Param("orderId") Long orderId,
-            @Param("now") LocalDateTime now);
+    int expirePendingOrder(@Param("orderId") Long orderId);
 
     @Query("""
             SELECT new com.trungpd.eventticketplatform.finance.payout.dto.PayoutRevenueProjection(
@@ -76,6 +89,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             WHERE o.id = :orderId
               AND o.status = com.trungpd.eventticketplatform.orders.enums.OrderStatus.PENDING_PAYMENT
               AND o.finalAmount = :amount
+              AND (o.expiredAt IS NULL OR o.expiredAt > CURRENT_TIMESTAMP)
             """)
     int markPaidIfPending(
             @Param("orderId") Long orderId,

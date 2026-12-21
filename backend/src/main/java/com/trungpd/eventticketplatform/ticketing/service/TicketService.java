@@ -17,6 +17,7 @@ import com.trungpd.eventticketplatform.orders.entity.OrderDetail;
 import com.trungpd.eventticketplatform.orders.enums.OrderStatus;
 import com.trungpd.eventticketplatform.orders.repository.OrderDetailRepository;
 import com.trungpd.eventticketplatform.orders.repository.OrderRepository;
+import com.trungpd.eventticketplatform.orders.service.IOrderService;
 import com.trungpd.eventticketplatform.ticketing.dto.request.ReserveTicketRequest;
 import com.trungpd.eventticketplatform.ticketing.dto.request.ReservationItemRequest;
 import com.trungpd.eventticketplatform.ticketing.dto.response.ReservationItemResponse;
@@ -51,6 +52,7 @@ public class TicketService implements ITicketService {
     private final EventRepository eventRepository;
     private final OrderRepository orderRepository;
     private final OrderDetailRepository orderDetailRepository;
+    private final IOrderService orderService;
     private final IUserService userService;
     private final OptionSetValueRepository optionSetValueRepository;
 
@@ -115,6 +117,10 @@ public class TicketService implements ITicketService {
                 .orElseThrow(() -> new NotFoundException("error.event.not-found"));
 
         validateEventForReservation(event);
+
+        // A RESERVED ticket is never reclaimed directly. First transition its order to
+        // EXPIRED and release the ticket atomically, then reservation may take it as AVAILABLE.
+        orderService.expirePendingOrdersForEvent(event.getId());
 
         LocalDateTime now = LocalDateTime.now();
         int reservationMinutes = getReservationMinutes();
@@ -262,14 +268,15 @@ public class TicketService implements ITicketService {
             throw new BusinessException("error.order.cannot-release");
         }
 
+        if (orderRepository.cancelPendingOrder(order.getId()) == 0) {
+            throw new BusinessException("error.order.cannot-release");
+        }
+
         List<OrderDetail> details = orderDetailRepository.findByOrderId(order.getId());
         for (OrderDetail detail : details) {
             int released = ticketRepository.releaseTicketsByOrderDetailId(detail.getId());
             log.debug("Released {} tickets for order detail {}", released, detail.getId());
         }
-
-        order.setStatus(OrderStatus.CANCELLED);
-        orderRepository.save(order);
     }
 
     @Transactional(readOnly = true)

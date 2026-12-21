@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
+      process: ${{ steps.filter.outputs.process }}
       frontend: ${{ steps.filter.outputs.frontend }}
       deployment: ${{ steps.filter.outputs.deployment }}
     steps:
@@ -28,6 +29,8 @@ jobs:
           filters: |
             backend:
               - 'backend/**'
+            process:
+              - 'process/**'
             frontend:
               - 'frontend/**'
             deployment:
@@ -73,6 +76,23 @@ jobs:
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
 
+  process:
+    name: Process tests
+    needs: changes
+    if: needs.changes.outputs.process == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: process
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn --batch-mode test
+
   deployment:
     name: Validate Swarm deployment files
     needs: changes
@@ -80,6 +100,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BE_IMAGE: example.invalid/backend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      PROCESS_IMAGE: example.invalid/process@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
       FE_IMAGE: example.invalid/frontend@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
       DB_PASSWORD_SECRET: ci-db-password
       JWT_SECRET_SECRET: ci-jwt-secret
@@ -112,17 +133,19 @@ jobs:
   quality-gate:
     name: Required quality gate
     if: always()
-    needs: [changes, backend, frontend, deployment]
+    needs: [changes, backend, process, frontend, deployment]
     runs-on: ubuntu-latest
     steps:
       - name: Require every applicable check to pass
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           BACKEND_RESULT: ${{ needs.backend.result }}
+          PROCESS_RESULT: ${{ needs.process.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           DEPLOYMENT_RESULT: ${{ needs.deployment.result }}
         run: |
           test "$CHANGES_RESULT" = success
           test "$BACKEND_RESULT" = success -o "$BACKEND_RESULT" = skipped
+          test "$PROCESS_RESULT" = success -o "$PROCESS_RESULT" = skipped
           test "$FRONTEND_RESULT" = success -o "$FRONTEND_RESULT" = skipped
           test "$DEPLOYMENT_RESULT" = success -o "$DEPLOYMENT_RESULT" = skipped
