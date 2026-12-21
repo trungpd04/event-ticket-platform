@@ -112,8 +112,7 @@ class OrderServicePaymentTest {
     }
 
     @Test
-    void createFromReservation_success_shouldChargeAdvertisedTicketPriceOnly() {
-        pendingOrder.setPlatformFee(0L);
+    void createFromReservation_success_shouldApplyFeesSnapshot() {
         pendingOrder.setCommissionFee(0L);
         pendingOrder.setFinalAmount(0L);
 
@@ -133,14 +132,12 @@ class OrderServicePaymentTest {
 
         OrderResponse response = orderService.createFromReservation(USER_ID, request);
 
-        assertEquals(0L, pendingOrder.getPlatformFee());
         assertEquals(20000L, pendingOrder.getCommissionFee()); // 200000*0.1
         assertEquals(200000L, response.getFinalAmount());
     }
 
     @Test
     void createFromReservation_withValidPromotion_shouldApplyDiscount() {
-        pendingOrder.setPlatformFee(0L);
         pendingOrder.setDiscountAmount(0L);
 
         CreateOrderRequest request = new CreateOrderRequest();
@@ -178,7 +175,6 @@ class OrderServicePaymentTest {
     void createFromReservation_promotionAlreadyApplied_shouldThrow() {
         // Đặt phí đã được tính để ensureFeesSnapshot không load event
         pendingOrder.setPromotionId(5L);
-        pendingOrder.setPlatformFee(1000L);
         pendingOrder.setCommissionFee(1000L);
 
         CreateOrderRequest request = new CreateOrderRequest();
