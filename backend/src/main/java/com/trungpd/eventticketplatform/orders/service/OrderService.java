@@ -234,7 +234,6 @@ public class OrderService implements IOrderService {
     private void applyAllInBuyerTotal(Order order) {
         long total = order.getTotalTicketAmount() == null ? 0L : order.getTotalTicketAmount();
         long discount = order.getDiscountAmount() == null ? 0L : order.getDiscountAmount();
-        order.setPlatformFee(0L);
         order.setFinalAmount(Math.max(0L, total - discount));
     }
 
