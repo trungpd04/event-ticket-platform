@@ -42,7 +42,8 @@ wait_for_service() {
   attempt=1
   while [ "$attempt" -le 90 ]; do
     state=$(docker service inspect --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' "$service_name" 2>/dev/null || true)
-    replicas=$(docker service ls --filter "name=$service_name" --format '{{.Replicas}}' 2>/dev/null || true)
+    svc_id=$(docker service inspect --format '{{.ID}}' "$service_name" 2>/dev/null || true)
+    replicas=$(docker service ls --filter "id=$svc_id" --format '{{.Replicas}}' 2>/dev/null || true)
     case "$state" in
       paused|rollback_started|rollback_paused|rollback_completed)
         docker service ps --no-trunc "$service_name" >&2 || true
@@ -64,7 +65,7 @@ printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_OWNER" --password-std
 if [ -n "${BACKEND_IMAGE-}" ]; then
   validate_image "$BACKEND_IMAGE" be
   backend_service="${app_stack}_backend"
-  docker service update --with-registry-auth --image "$BACKEND_IMAGE" "$backend_service"
+  docker service update --detach=true --with-registry-auth --image "$BACKEND_IMAGE" "$backend_service"
   sleep 2
   wait_for_service "$backend_service"
 fi
@@ -72,7 +73,7 @@ fi
 if [ -n "${PROCESS_IMAGE-}" ]; then
   validate_image "$PROCESS_IMAGE" process
   process_service="${app_stack}_process"
-  docker service update --with-registry-auth --image "$PROCESS_IMAGE" "$process_service"
+  docker service update --detach=true --with-registry-auth --image "$PROCESS_IMAGE" "$process_service"
   sleep 2
   wait_for_service "$process_service"
 fi
@@ -80,7 +81,7 @@ fi
 if [ -n "${FRONTEND_IMAGE-}" ]; then
   validate_image "$FRONTEND_IMAGE" fe
   frontend_service="${app_stack}_frontend"
-  docker service update --with-registry-auth --image "$FRONTEND_IMAGE" "$frontend_service"
+  docker service update --detach=true --with-registry-auth --image "$FRONTEND_IMAGE" "$frontend_service"
   sleep 2
   wait_for_service "$frontend_service"
 fi

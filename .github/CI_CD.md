@@ -14,7 +14,7 @@ Push deployments also run the applicable backend or frontend checks before publi
 - Application images are deployed by registry digest. The Git SHA tag is retained for discovery, but it is not used as the runtime reference.
 - Test builds also publish a content-hash candidate tag. Production promotes that exact candidate manifest instead of rebuilding it; a direct production change without a tested candidate fails closed.
 - Database, application proxy, and shared edge changes are detected separately. An ordinary backend or frontend release does not restart PostgreSQL or the shared edge.
-- The workflow waits for every affected Swarm service to converge and then checks the public health and frontend endpoints.
+- The workflow pre-pulls application images sequentially, applies detached Swarm updates, and then waits in one shared convergence loop for every affected service (requiring stable replicas, Running tasks, and container IDs before declaring convergence) and checks the public health and frontend endpoints.
 - Deployment secrets are versioned Docker Swarm secrets. They are not persisted as plaintext files under `/home/event-ticket/secrets`.
 
 Configure at least one required reviewer on the `production` Environment before enabling the production workflow.

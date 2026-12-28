@@ -48,36 +48,124 @@ service_exists() {
   docker service inspect "$1" >/dev/null 2>&1
 }
 
-wait_for_service() {
-  service_name=$1
-  attempt=1
-  while [ "$attempt" -le 90 ]; do
-    update_state=$(docker service inspect --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' "$service_name" 2>/dev/null || true)
-    replicas=$(docker service ls --filter "name=$service_name" --format '{{.Replicas}}' 2>/dev/null || true)
+dump_service_diagnostics() {
+  for diag_service in "$@"; do
+    echo "=== $diag_service: service ps ===" >&2
+    docker service ps --no-trunc "$diag_service" >&2 || true
+    echo "=== $diag_service: recent logs ===" >&2
+    docker service logs --tail 60 "$diag_service" >&2 || true
+  done
+}
 
-    case "$update_state" in
-      paused|rollback_started|rollback_paused|rollback_completed)
-        echo "ERROR: $service_name entered update state $update_state" >&2
-        docker service ps --no-trunc "$service_name" >&2 || true
-        return 1
-        ;;
-    esac
+# Waits for ALL given services in a single shared polling loop (instead of
+# waiting sequentially, which multiplies rollout time and allows overlapping
+# updates). A service counts as converged only when replicas, Running tasks,
+# UpdateStatus and the running container IDs stay unchanged for 3 consecutive
+# 5-second polls. Prints service ps + recent logs on failure/timeout.
+wait_for_services() {
+  timeout_sec=$1
+  shift
+  services=$*
+  deadline=$(( $(date +%s) + timeout_sec ))
+  state_dir=$(mktemp -d /tmp/swarm-wait.XXXXXX)
+  round=1
 
-    if [ "$replicas" = "1/1" ] && { [ -z "$update_state" ] || [ "$update_state" = "completed" ]; }; then
-      echo "$service_name converged ($replicas, state=${update_state:-initial})"
+  while :; do
+    all_converged=1
+    status_lines=""
+
+    for svc in $services; do
+      key=$(printf '%s' "$svc" | tr -c 'A-Za-z0-9_.-' '_')
+      count_file="$state_dir/count-$key"
+      snap_file="$state_dir/snap-$key"
+
+      svc_id=$(docker service inspect --format '{{.ID}}' "$svc" 2>/dev/null || true)
+      if [ -z "$svc_id" ]; then
+        status_lines="$status_lines  - $svc: service not found\n"
+        all_converged=0
+        continue
+      fi
+
+      update_state=$(docker service inspect --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' "$svc_id" 2>/dev/null || true)
+      desired=$(docker service inspect --format '{{.Spec.Mode.Replicated.Replicas}}' "$svc_id" 2>/dev/null || true)
+      [ -n "$desired" ] || desired=1
+      replicas=$(docker service ls --filter "id=$svc_id" --format '{{.Replicas}}' 2>/dev/null || true)
+
+      case "$update_state" in
+        paused|rollback_started|rollback_paused|rollback_completed)
+          echo "ERROR: $svc entered update state $update_state" >&2
+          dump_service_diagnostics "$@" >&2
+          rm -rf "$state_dir"
+          return 1
+          ;;
+      esac
+
+      task_states=$(docker service ps --filter "desired-state=running" --format '{{.CurrentState}}' "$svc_id" 2>/dev/null || true)
+      running_now=$(printf '%s\n' "$task_states" | awk '/^Running / { c++ } END { print c+0 }')
+      not_running_now=$(printf '%s\n' "$task_states" | awk 'NF && !/^Running / { c++ } END { print c+0 }')
+      container_ids=$(docker ps --filter "label=com.docker.swarm.service.id=$svc_id" --filter status=running --format '{{.ID}}' 2>/dev/null | sort | tr '\n' ' ')
+
+      snap="${replicas}|${running_now}|${not_running_now}|${container_ids}|${update_state}"
+      ready=0
+      if [ "$replicas" = "$desired/$desired" ] && [ "$running_now" -eq "$desired" ] && [ "$not_running_now" -eq 0 ] && { [ -z "$update_state" ] || [ "$update_state" = "completed" ]; }; then
+        ready=1
+      fi
+
+      prev_snap=$(cat "$snap_file" 2>/dev/null || true)
+      prev_count=$(cat "$count_file" 2>/dev/null || true)
+      if [ "$ready" -eq 1 ] && [ "$snap" = "$prev_snap" ]; then
+        streak=$(( ${prev_count:-0} + 1 ))
+      else
+        streak=1
+      fi
+      printf '%s' "$snap" > "$snap_file"
+      printf '%s' "$streak" > "$count_file"
+
+      if [ "$ready" -eq 1 ] && [ "$streak" -ge 3 ]; then
+        status_lines="$status_lines  - $svc: converged ($replicas, state=${update_state:-initial})\n"
+      else
+        status_lines="$status_lines  - $svc: $replicas, running=$running_now/$desired, state=${update_state:-initial}, stable_polls=$streak\n"
+        all_converged=0
+      fi
+    done
+
+    if [ "$all_converged" -eq 1 ]; then
+      printf 'Converged services:\n%b' "$status_lines"
+      rm -rf "$state_dir"
       return 0
     fi
 
-    if [ $((attempt % 6)) -eq 0 ]; then
-      echo "Waiting for $service_name ($replicas, state=${update_state:-initial}, attempt $attempt/90) ..."
+    now=$(date +%s)
+    if [ "$now" -ge "$deadline" ]; then
+      echo "ERROR: timed out after ${timeout_sec}s waiting for services to converge:" >&2
+      printf '%b' "$status_lines" >&2
+      dump_service_diagnostics "$@" >&2
+      rm -rf "$state_dir"
+      return 1
+    fi
+
+    if [ $((round % 6)) -eq 0 ]; then
+      echo "Waiting for Swarm convergence (round $round, elapsed $((now - (deadline - timeout_sec)))s):"
+      printf '%b' "$status_lines"
     fi
     sleep 5
-    attempt=$((attempt + 1))
+    round=$((round + 1))
   done
+}
 
-  echo "ERROR: timed out waiting for $service_name" >&2
-  docker service ps --no-trunc "$service_name" >&2 || true
-  return 1
+pull_image() {
+  image_ref=$1
+  attempt=1
+  echo "Pre-pulling $image_ref ..."
+  while ! docker pull "$image_ref"; do
+    if [ "$attempt" -ge 3 ]; then
+      echo "ERROR: failed to pull $image_ref after $attempt attempts" >&2
+      return 1
+    fi
+    attempt=$((attempt + 1))
+    echo "Retrying pull of $image_ref (attempt $attempt/3) ..."
+    sleep 5
+  done
 }
 
 current_image() {
@@ -171,11 +259,11 @@ if [ "$DB_INFRA_CHANGED" = "true" ] || ! service_exists "$db_service"; then
   rendered_db_manifest=$(mktemp "$config_dir/${db_manifest}.rendered.XXXXXX")
   trap 'rm -f "$rendered_db_manifest"' EXIT HUP INT TERM
   envsubst '${DB_PASSWORD_SECRET}' < "$config_dir/$db_manifest" > "$rendered_db_manifest"
-  docker stack deploy -c "$rendered_db_manifest" "$db_stack" --with-registry-auth
+  docker pull postgres:16-alpine || true
+  docker stack deploy --detach=true -c "$rendered_db_manifest" "$db_stack" --with-registry-auth
   rm -f "$rendered_db_manifest"
   trap - EXIT HUP INT TERM
-  sleep 2
-  wait_for_service "$db_service"
+  wait_for_services 600 "$db_service"
 fi
 
 if ! docker ps --format '{{.Names}}' | grep -qx "$tunnel_name"; then
@@ -214,23 +302,25 @@ if [ "$APP_INFRA_CHANGED" = "true" ]; then
 fi
 
 if [ "$BACKEND_CHANGED" = "true" ] || [ "$PROCESS_CHANGED" = "true" ] || [ "$FRONTEND_CHANGED" = "true" ] || [ "$APP_INFRA_CHANGED" = "true" ] || ! service_exists "$backend_service" || ! service_exists "$process_service"; then
+  # Pre-pull images sequentially before scheduling tasks so Swarm does not pull
+  # several large JVM images concurrently during rolling updates on one VPS.
+  pull_image "$BE_IMAGE"
+  pull_image "$PROCESS_IMAGE"
+  pull_image "$FE_IMAGE"
+
   rendered_manifest=$(mktemp "$config_dir/${app_manifest}.rendered.XXXXXX")
   trap 'rm -f "$rendered_manifest"' EXIT HUP INT TERM
   envsubst '${BE_IMAGE} ${PROCESS_IMAGE} ${FE_IMAGE} ${DB_PASSWORD_SECRET} ${JWT_SECRET_SECRET} ${GOOGLE_CLIENT_ID_SECRET} ${MAIL_USERNAME_SECRET} ${MAIL_PASSWORD_SECRET} ${ADMIN_EMAIL_SECRET} ${ADMIN_PASSWORD_SECRET} ${CLOUDINARY_CLOUD_NAME_SECRET} ${CLOUDINARY_API_KEY_SECRET} ${CLOUDINARY_API_SECRET_SECRET} ${SEPAY_WEBHOOK_SECRET_SECRET} ${SEPAY_ACCOUNT_NUMBER_SECRET} ${SEPAY_BANK_CODE_SECRET} ${SEPAY_PAYMENT_PREFIX_SECRET}' < "$config_dir/$app_manifest" > "$rendered_manifest"
-  docker stack deploy -c "$rendered_manifest" "$app_stack" --with-registry-auth
+  docker stack deploy --detach=true -c "$rendered_manifest" "$app_stack" --with-registry-auth
   rm -f "$rendered_manifest"
   trap - EXIT HUP INT TERM
 
-  sleep 2
-  wait_for_service "$backend_service"
-  wait_for_service "$process_service"
-  wait_for_service "$frontend_service"
-  wait_for_service "$app_nginx_service"
+  # If bind-mounted nginx config changed, trigger one detached force update and
+  # converge all services together instead of starting overlapping updates.
   if [ "$APP_INFRA_CHANGED" = "true" ]; then
-    docker service update --force "$app_nginx_service"
-    sleep 2
-    wait_for_service "$app_nginx_service"
+    docker service update --detach=true --force "$app_nginx_service"
   fi
+  wait_for_services 900 "$backend_service" "$process_service" "$frontend_service" "$app_nginx_service"
 fi
 
 edge_service="${edge_stack}_nginx"
@@ -239,14 +329,11 @@ if [ "$EDGE_INFRA_CHANGED" = "true" ]; then
 fi
 
 if [ "$EDGE_INFRA_CHANGED" = "true" ] || ! service_exists "$edge_service"; then
-  docker stack deploy -c "$edge_dir/docker-compose.swarm.edge.yml" "$edge_stack" --with-registry-auth
-  sleep 2
-  wait_for_service "$edge_service"
+  docker stack deploy --detach=true -c "$edge_dir/docker-compose.swarm.edge.yml" "$edge_stack" --with-registry-auth
   if [ "$EDGE_INFRA_CHANGED" = "true" ]; then
-    docker service update --force "$edge_service"
-    sleep 2
-    wait_for_service "$edge_service"
+    docker service update --detach=true --force "$edge_service"
   fi
+  wait_for_services 600 "$edge_service"
 fi
 
 echo "Deployment completed with digest-pinned application images:"
