@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 
 // material-ui
 import Box from '@mui/material/Box';
@@ -45,7 +44,7 @@ import { Event, PagedResponse } from 'types/organizer';
 import { formatCurrency, formatDateTime } from 'utils/format';
 
 // assets
-import { Bank, EmptyWallet, MoneyRecive, MoneySend, ReceiptItem, WalletMoney } from 'iconsax-reactjs';
+import { Bank, MoneyRecive, MoneySend, WalletMoney } from 'iconsax-reactjs';
 
 interface EventWithSummary extends Event {
   summary?: PayoutSummary;
@@ -66,7 +65,6 @@ const statusColor: Record<PayoutStatus, 'default' | 'primary' | 'success' | 'err
 
 export default function OrganizerFinancePage() {
   const intl = useIntl();
-  const navigate = useNavigate();
 
   const [events, setEvents] = useState<EventWithSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,11 +85,7 @@ export default function OrganizerFinancePage() {
       // Prefetch summaries for closed events in parallel.
       const closed = eventsData.filter((e) => e.status === 'CLOSED');
       if (closed.length > 0) {
-        const summaries = await Promise.all(
-          closed.map((e) =>
-            getPayoutSummary(e.id).catch(() => null)
-          )
-        );
+        const summaries = await Promise.all(closed.map((e) => getPayoutSummary(e.id).catch(() => null)));
         const merged = eventsData.map((e) => {
           const idx = closed.findIndex((c) => c.id === e.id);
           if (idx >= 0) {
@@ -141,7 +135,9 @@ export default function OrganizerFinancePage() {
     } catch (err: any) {
       openSnackbar({
         open: true,
-        message: err?.response?.data?.message || intl.formatMessage({ id: 'finance.requestError', defaultMessage: 'Failed to send payout request.' }),
+        message:
+          err?.response?.data?.message ||
+          intl.formatMessage({ id: 'finance.requestError', defaultMessage: 'Failed to send payout request.' }),
         variant: 'alert',
         alert: { color: 'error' }
       } as any);
@@ -209,9 +205,15 @@ export default function OrganizerFinancePage() {
                       <TableHead>
                         <TableRow>
                           <TableCell>{intl.formatMessage({ id: 'finance.event', defaultMessage: 'Event' })}</TableCell>
-                          <TableCell align="right">{intl.formatMessage({ id: 'finance.grossRevenue', defaultMessage: 'Gross revenue' })}</TableCell>
-                          <TableCell align="right">{intl.formatMessage({ id: 'finance.commission', defaultMessage: 'Commission' })}</TableCell>
-                          <TableCell align="right">{intl.formatMessage({ id: 'finance.netRevenue', defaultMessage: 'Net revenue' })}</TableCell>
+                          <TableCell align="right">
+                            {intl.formatMessage({ id: 'finance.grossRevenue', defaultMessage: 'Gross revenue' })}
+                          </TableCell>
+                          <TableCell align="right">
+                            {intl.formatMessage({ id: 'finance.commission', defaultMessage: 'Commission' })}
+                          </TableCell>
+                          <TableCell align="right">
+                            {intl.formatMessage({ id: 'finance.netRevenue', defaultMessage: 'Net revenue' })}
+                          </TableCell>
                           <TableCell>{intl.formatMessage({ id: 'finance.status', defaultMessage: 'Payout status' })}</TableCell>
                           <TableCell align="right">{intl.formatMessage({ id: 'finance.action', defaultMessage: 'Action' })}</TableCell>
                         </TableRow>
@@ -228,12 +230,8 @@ export default function OrganizerFinancePage() {
                                   {formatDateTime(event.endTime, intl.locale)}
                                 </Typography>
                               </TableCell>
-                              <TableCell align="right">
-                                {summary ? formatCurrency(summary.grossRevenue, intl.locale) : '-'}
-                              </TableCell>
-                              <TableCell align="right">
-                                {summary ? formatCurrency(summary.commissionFee, intl.locale) : '-'}
-                              </TableCell>
+                              <TableCell align="right">{summary ? formatCurrency(summary.grossRevenue, intl.locale) : '-'}</TableCell>
+                              <TableCell align="right">{summary ? formatCurrency(summary.commissionFee, intl.locale) : '-'}</TableCell>
                               <TableCell align="right">
                                 {summary ? (
                                   <Typography fontWeight={700} color="success.main">
@@ -314,13 +312,7 @@ export default function OrganizerFinancePage() {
                               {formatCurrency(req.approvedNetAmount ?? req.netRevenue, intl.locale)}
                             </Typography>
                             {req.status === 'PENDING' && (
-                              <Button
-                                size="small"
-                                color="error"
-                                variant="outlined"
-                                fullWidth
-                                onClick={() => handleCancel(req.id)}
-                              >
+                              <Button size="small" color="error" variant="outlined" fullWidth onClick={() => handleCancel(req.id)}>
                                 {intl.formatMessage({ id: 'finance.cancel', defaultMessage: 'Cancel' })}
                               </Button>
                             )}
@@ -337,9 +329,7 @@ export default function OrganizerFinancePage() {
       </Container>
 
       <Dialog open={!!selected} onClose={() => setSelected(null)} maxWidth="sm" fullWidth>
-        <DialogTitle>
-          {intl.formatMessage({ id: 'finance.requestPayout', defaultMessage: 'Request payout' })}
-        </DialogTitle>
+        <DialogTitle>{intl.formatMessage({ id: 'finance.requestPayout', defaultMessage: 'Request payout' })}</DialogTitle>
         <DialogContent>
           {selected?.summary && (
             <Stack spacing={2} pt={1}>
