@@ -68,7 +68,6 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             SELECT new com.trungpd.eventticketplatform.finance.payout.dto.PayoutRevenueProjection(
                    COALESCE(SUM(o.totalTicketAmount), 0),
                    COALESCE(SUM(o.discountAmount), 0),
-                   COALESCE(SUM(o.platformFee), 0),
                    COALESCE(SUM(o.commissionFee), 0),
                    COUNT(o.id)
             )

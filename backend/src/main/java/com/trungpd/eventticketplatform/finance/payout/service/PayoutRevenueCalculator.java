@@ -14,13 +14,13 @@ public class PayoutRevenueCalculator {
 
     public PayoutRevenue calculate(Long eventId) {
         PayoutRevenueProjection projection = orderRepository.sumRevenueByEventIdAndStatus(eventId, OrderStatus.PAID)
-                .orElse(new PayoutRevenueProjection(0L, 0L, 0L, 0L, 0L));
+                .orElse(new PayoutRevenueProjection(0L, 0L, 0L, 0L));
 
         long grossTicketAmount = toLong(projection.grossTicketAmount());
         long discountAmount = toLong(projection.discountAmount());
-        long platformFee = toLong(projection.platformFee());
         long commissionFee = toLong(projection.commissionFee());
         int orderCount = toInt(projection.orderCount());
+        long platformFee = 0L;
 
         long grossRevenue = grossTicketAmount - discountAmount;
         long netRevenue = grossRevenue - commissionFee;
