@@ -46,7 +46,7 @@ public class PayoutEligibilityService {
         }
 
         boolean exists = payoutRequestRepository.existsByEventIdAndStatusIn(
-                event.getId(), List.of(PayoutStatus.PENDING, PayoutStatus.APPROVED, PayoutStatus.PROCESSING, PayoutStatus.FAILED));
+                event.getId(), List.of(PayoutStatus.PENDING, PayoutStatus.APPROVED, PayoutStatus.PROCESSING, PayoutStatus.FAILED, PayoutStatus.PAID));
         if (exists) {
             return new PayoutEligibilityResult(false, "error.payout.already-exists");
         }

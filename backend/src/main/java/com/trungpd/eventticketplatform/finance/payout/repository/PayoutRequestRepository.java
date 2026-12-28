@@ -24,7 +24,7 @@ public interface PayoutRequestRepository extends JpaRepository<PayoutRequest, Lo
 
     Optional<PayoutRequest> findByIdempotencyKey(String idempotencyKey);
 
-    List<PayoutRequest> findByEventIdAndStatusIn(Long eventId, Collection<PayoutStatus> statuses);
+    List<PayoutRequest> findByEventIdAndStatusInOrderByCreatedAtDesc(Long eventId, Collection<PayoutStatus> statuses);
 
     boolean existsByEventIdAndStatusIn(Long eventId, Collection<PayoutStatus> statuses);
 

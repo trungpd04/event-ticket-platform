@@ -77,8 +77,8 @@ public class PayoutService implements IPayoutService {
         PayoutRevenue revenue = revenueCalculator.calculate(eventId);
         PayoutEligibilityResult eligibility = eligibilityService.check(event, revenue);
 
-        PayoutResponse existing = payoutRequestRepository.findByEventIdAndStatusIn(
-                        eventId, List.of(PayoutStatus.PENDING, PayoutStatus.APPROVED, PayoutStatus.PROCESSING, PayoutStatus.FAILED))
+        PayoutResponse existing = payoutRequestRepository.findByEventIdAndStatusInOrderByCreatedAtDesc(
+                        eventId, List.of(PayoutStatus.PENDING, PayoutStatus.APPROVED, PayoutStatus.PROCESSING, PayoutStatus.FAILED, PayoutStatus.PAID))
                 .stream().findFirst()
                 .map(this::toResponse)
                 .orElse(null);
