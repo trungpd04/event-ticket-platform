@@ -19,7 +19,7 @@ import Avatar from 'components/@extended/Avatar';
 import useAuth from 'hooks/useAuth';
 
 // assets
-import { CalendarTick, Logout, Profile, Ticket2 } from 'iconsax-reactjs';
+import { CalendarTick, Logout, Ticket2 } from 'iconsax-reactjs';
 import avatar1 from 'assets/images/users/avatar-6.png';
 
 // ==============================|| USER AVATAR MENU ||============================== //
@@ -45,13 +45,6 @@ export default function UserAvatarMenu() {
   };
 
   const menuItems = [
-    {
-      id: 'header.profile',
-      defaultMessage: 'Profile',
-      to: '/profile',
-      icon: <Profile size={18} variant="Bulk" />,
-      show: true
-    },
     {
       id: 'header.myEvents',
       defaultMessage: 'My events',
