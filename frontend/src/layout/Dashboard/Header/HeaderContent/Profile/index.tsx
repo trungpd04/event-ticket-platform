@@ -160,7 +160,7 @@ export default function ProfilePage() {
                           <Stack>
                             <Typography variant="subtitle1">{user?.name}</Typography>
                             <Typography variant="body2" color="secondary">
-                              {user?.email}
+                              {user?.fullName}
                             </Typography>
                           </Stack>
                         </Stack>
