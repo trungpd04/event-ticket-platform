@@ -27,4 +27,19 @@ public class AsyncConfig {
         return executor;
     }
 
+    @Bean(name = "favoriteTaskExecutor")
+    public Executor favoriteTaskExecutor(
+            @Value("${async.favorite.core-pool-size:2}") int corePoolSize,
+            @Value("${async.favorite.max-pool-size:5}") int maxPoolSize,
+            @Value("${async.favorite.queue-capacity:100}") int queueCapacity) {
+
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(corePoolSize);
+        executor.setMaxPoolSize(maxPoolSize);
+        executor.setQueueCapacity(queueCapacity);
+        executor.setThreadNamePrefix("favorite-");
+        executor.initialize();
+        return executor;
+    }
+
 }

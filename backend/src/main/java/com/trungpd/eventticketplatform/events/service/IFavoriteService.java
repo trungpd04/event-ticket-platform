@@ -3,9 +3,11 @@ package com.trungpd.eventticketplatform.events.service;
 import com.trungpd.eventticketplatform.common.response.PagedResponse;
 import com.trungpd.eventticketplatform.events.dto.response.EventResponse;
 
+import java.util.concurrent.CompletableFuture;
+
 public interface IFavoriteService {
 
-    void addFavorite(Long userId, Long eventId);
+    CompletableFuture<Void> addFavorite(Long userId, Long eventId);
 
     void removeFavorite(Long userId, Long eventId);
 

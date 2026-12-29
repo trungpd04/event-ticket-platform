@@ -17,8 +17,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.concurrent.CompletableFuture;
 
 @Service
 @RequiredArgsConstructor
@@ -31,8 +34,9 @@ public class FavoriteService implements IFavoriteService {
     private final IUserService userService;
     private final PaginationMapper paginationMapper;
 
+    @Async("favoriteTaskExecutor")
     @Transactional
-    public void addFavorite(Long userId, Long eventId) {
+    public CompletableFuture<Void> addFavorite(Long userId, Long eventId) {
         User user = userService.findById(userId);
         validateEventExists(eventId);
 
@@ -44,6 +48,7 @@ public class FavoriteService implements IFavoriteService {
         favorite.setCustomerId(user.getId());
         favorite.setEventId(eventId);
         favoriteRepository.save(favorite);
+        return CompletableFuture.completedFuture(null);
     }
 
     @Transactional

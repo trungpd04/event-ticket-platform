@@ -19,7 +19,7 @@ import Avatar from 'components/@extended/Avatar';
 import useAuth from 'hooks/useAuth';
 
 // assets
-import { CalendarTick, Logout, Ticket2 } from 'iconsax-reactjs';
+import { CalendarTick, Heart, Logout, Ticket2 } from 'iconsax-reactjs';
 import avatar1 from 'assets/images/users/avatar-6.png';
 
 // ==============================|| USER AVATAR MENU ||============================== //
@@ -58,6 +58,13 @@ export default function UserAvatarMenu() {
       to: '/my-orders',
       icon: <Ticket2 size={18} variant="Bulk" />,
       show: true
+    },
+    {
+      id: 'header.myFavorites',
+      defaultMessage: 'My favorites',
+      to: '/my-favorites',
+      icon: <Heart size={18} variant="Bulk" />,
+      show: hasRole('CUSTOMER')
     }
   ];
 

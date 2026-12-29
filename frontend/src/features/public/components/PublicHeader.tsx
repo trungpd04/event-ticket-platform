@@ -18,7 +18,7 @@ import Stack from '@mui/material/Stack';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
-import { ArrowDown2, CloseCircle, Menu, Ticket2 } from 'iconsax-reactjs';
+import { ArrowDown2, CloseCircle, Heart, Menu, Ticket2 } from 'iconsax-reactjs';
 
 // assets
 import avatar1 from 'assets/images/users/avatar-6.png';
@@ -329,6 +329,20 @@ export default function PublicHeader() {
               >
                 {intl.formatMessage({ id: 'header.myOrders', defaultMessage: 'My orders' })}
               </EventButton>
+              {hasRole('CUSTOMER') && (
+                <EventButton
+                  component={RouterLink}
+                  to="/my-favorites"
+                  onClick={closeDrawer}
+                  variant="outlined"
+                  color="primary"
+                  fullWidth
+                  startIcon={<Heart size={18} />}
+                  sx={{ height: 44, borderRadius: 1, fontSize: 16 }}
+                >
+                  {intl.formatMessage({ id: 'header.myFavorites', defaultMessage: 'My favorites' })}
+                </EventButton>
+              )}
               {hasRole('ORGANIZER') && (
                 <EventButton
                   component={RouterLink}

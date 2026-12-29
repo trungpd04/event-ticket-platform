@@ -4,6 +4,7 @@ import { lazy } from 'react';
 import Loadable from 'components/Loadable';
 import PublicLayout from 'features/public/layout/PublicLayout';
 import AuthGuard from 'utils/route-guard/AuthGuard';
+import RoleGuard from 'utils/route-guard/RoleGuard';
 
 // render - public pages
 const HomePage = Loadable(lazy(() => import('features/public/pages/HomePage')));
@@ -13,6 +14,7 @@ const CheckoutPage = Loadable(lazy(() => import('features/booking/pages/Checkout
 const PaymentSuccessPage = Loadable(lazy(() => import('features/booking/pages/PaymentSuccessPage')));
 const MyOrdersPage = Loadable(lazy(() => import('features/booking/pages/MyOrdersPage')));
 const OrderDetailPage = Loadable(lazy(() => import('features/booking/pages/OrderDetailPage')));
+const MyFavoritesPage = Loadable(lazy(() => import('features/public/pages/MyFavoritesPage')));
 
 // ==============================|| PUBLIC ROUTES ||============================== //
 
@@ -54,6 +56,14 @@ const PublicRoutes = {
         <AuthGuard>
           <MyOrdersPage />
         </AuthGuard>
+      )
+    },
+    {
+      path: 'my-favorites',
+      element: (
+        <RoleGuard roles={['CUSTOMER']}>
+          <MyFavoritesPage />
+        </RoleGuard>
       )
     },
     {

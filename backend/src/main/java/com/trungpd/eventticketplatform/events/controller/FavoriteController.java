@@ -14,6 +14,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.concurrent.CompletableFuture;
+
 @RestController
 @RequiredArgsConstructor
 @Tag(name = "Favorite", description = "API quản lý sự kiện yêu thích")
@@ -24,11 +26,11 @@ public class FavoriteController {
     @PostMapping("/api/v1/events/{id}/favorites")
     @PreAuthorize("hasRole('CUSTOMER')")
     @SecurityRequirement(name = "bearerAuth")
-    public ResponseEntity<ApiResponse<Void>> addFavorite(
+    public CompletableFuture<ResponseEntity<ApiResponse<Void>>> addFavorite(
             @AuthenticationPrincipal Long userId,
             @PathVariable Long id) {
-        favoriteService.addFavorite(userId, id);
-        return ResponseEntity.ok(ApiResponse.success("success.operation.completed", null));
+        return favoriteService.addFavorite(userId, id)
+                .thenApply(ignored -> ResponseEntity.ok(ApiResponse.success("success.operation.completed", null)));
     }
 
     @DeleteMapping("/api/v1/events/{id}/favorites")

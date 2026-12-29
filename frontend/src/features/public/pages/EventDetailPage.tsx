@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 
-import { Add, ArrowLeft2, Calendar1, Location, Minus, People, Timer1 } from 'iconsax-reactjs';
+import { Add, ArrowLeft2, Calendar1, Heart, Location, Minus, People, Timer1 } from 'iconsax-reactjs';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
@@ -18,6 +18,7 @@ import { useIntl } from 'react-intl';
 import { getEventDetail } from 'api/events';
 import { openSnackbar } from 'api/snackbar';
 import { reserveTickets } from 'features/booking/api/booking';
+import { addFavorite, removeFavorite } from 'features/public/api/favorites';
 import useAuth from 'hooks/useAuth';
 import { EventDetail } from 'types/organizer';
 import { formatCurrency, formatDateTime, formatLocation } from 'utils/format';
@@ -26,12 +27,14 @@ export default function EventDetailPage() {
   const intl = useIntl();
   const navigate = useNavigate();
   const { id } = useParams();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, hasRole } = useAuth();
   const [event, setEvent] = useState<EventDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [bookingLoading, setBookingLoading] = useState(false);
+  const [favoriteLoading, setFavoriteLoading] = useState(false);
+  const [isFavorite, setIsFavorite] = useState(false);
 
   useEffect(() => {
     const eventId = Number(id);
@@ -44,6 +47,7 @@ export default function EventDetailPage() {
     let cancelled = false;
     setLoading(true);
     setNotFound(false);
+    setIsFavorite(false);
 
     getEventDetail(eventId)
       .then((data) => {
@@ -63,6 +67,55 @@ export default function EventDetailPage() {
       cancelled = true;
     };
   }, [id]);
+
+  const handleFavoriteToggle = async () => {
+    if (!isLoggedIn) {
+      navigate('/login', { state: { from: `/events/${id}` } });
+      return;
+    }
+    if (!event || !hasRole('CUSTOMER')) return;
+
+    setFavoriteLoading(true);
+    try {
+      if (isFavorite) await removeFavorite(event.id);
+      else await addFavorite(event.id);
+      setIsFavorite((current) => !current);
+      openSnackbar({
+        open: true,
+        message: intl.formatMessage({
+          id: isFavorite ? 'eventDetail.favoriteRemoved' : 'eventDetail.favoriteAdded',
+          defaultMessage: isFavorite ? 'Removed from favorites.' : 'Added to favorites.'
+        }),
+        variant: 'alert',
+        alert: { color: 'success' }
+      } as any);
+    } catch (error) {
+      if (!isFavorite && (error as { errorCode?: string })?.errorCode === 'error.favorite.already-exists') {
+        setIsFavorite(true);
+        openSnackbar({
+          open: true,
+          message: intl.formatMessage({
+            id: 'eventDetail.favoriteAlreadyAdded',
+            defaultMessage: 'This event is already in your favorites.'
+          }),
+          variant: 'alert',
+          alert: { color: 'info' }
+        } as any);
+      } else {
+        openSnackbar({
+          open: true,
+          message: intl.formatMessage({
+            id: 'eventDetail.favoriteError',
+            defaultMessage: 'Could not update your favorites. Please try again.'
+          }),
+          variant: 'alert',
+          alert: { color: 'error' }
+        } as any);
+      }
+    } finally {
+      setFavoriteLoading(false);
+    }
+  };
 
   const handleQuantityChange = (ticketTypeId: string, delta: number) => {
     setQuantities((prev) => {
@@ -167,6 +220,26 @@ export default function EventDetailPage() {
           <Typography variant="h1" sx={{ maxWidth: 900, fontSize: { xs: '2.5rem', md: '4.5rem' }, lineHeight: 1.05, fontWeight: 800 }}>
             {event.title}
           </Typography>
+          {(!isLoggedIn || hasRole('CUSTOMER')) && (
+            <Button
+              variant="outlined"
+              onClick={handleFavoriteToggle}
+              disabled={favoriteLoading}
+              startIcon={
+                favoriteLoading ? (
+                  <CircularProgress size={18} color="inherit" />
+                ) : (
+                  <Heart size={18} variant={isFavorite ? 'Bulk' : 'Outline'} />
+                )
+              }
+              sx={{ mt: 2, color: 'common.white', borderColor: 'rgba(255,255,255,.55)' }}
+            >
+              {intl.formatMessage({
+                id: isFavorite ? 'eventDetail.removeFavorite' : 'eventDetail.addFavorite',
+                defaultMessage: isFavorite ? 'Remove from favorites' : 'Add to favorites'
+              })}
+            </Button>
+          )}
         </Container>
       </Box>
 
