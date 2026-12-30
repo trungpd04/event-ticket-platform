@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 // material-ui
 import Box from '@mui/material/Box';
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import InputAdornment from '@mui/material/InputAdornment';
 import OutlinedInput from '@mui/material/OutlinedInput';
@@ -150,6 +151,16 @@ export default function OrganizerEventsPage() {
                   </Box>
                   <StatusBadge status={event.status as EventStatus} />
                 </Box>
+                {event.status === 'REJECTED' && (
+                  <Alert severity="error">
+                    <strong>{intl.formatMessage({ id: 'organizer.events.rejectedAlert' })}</strong>{' '}
+                    {event.rejectionReason || intl.formatMessage({ id: 'organizer.events.noRejectionReason' })}
+                    <br />
+                    <Typography variant="body2" component="span">
+                      {intl.formatMessage({ id: 'organizer.events.fixAndResubmitHint' })}
+                    </Typography>
+                  </Alert>
+                )}
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} color="secondary.800">
                   <Stack direction="row" spacing={1} alignItems="center">
                     <Calendar size={18} />
@@ -175,7 +186,7 @@ export default function OrganizerEventsPage() {
                       {intl.formatMessage({ id: 'organizer.events.edit' })}
                     </Button>
                   )}
-                  {['PENDING', 'PENDING_REVIEW'].includes(String(event.status)) && (
+                  {['PENDING', 'PENDING_REVIEW', 'REJECTED'].includes(String(event.status)) && (
                     <Button variant="outlined" color="primary" onClick={() => handleRequestPublish(event.id)}>
                       {intl.formatMessage({ id: 'organizer.events.requestPublish' })}
                     </Button>

@@ -30,7 +30,8 @@ export default function EventApprovalFilters({ status, onStatusChange, search, o
     { value: 'ALL', label: intl.formatMessage({ id: 'admin.events.filter.all' }, { count: counts.ALL }) },
     { value: 'PENDING_REVIEW', label: intl.formatMessage({ id: 'admin.events.filter.pendingReview' }, { count: counts.PENDING_REVIEW }) },
     { value: 'PUBLISHED', label: intl.formatMessage({ id: 'admin.events.filter.published' }, { count: counts.PUBLISHED }) },
-    { value: 'CLOSED', label: intl.formatMessage({ id: 'admin.events.filter.closed' }, { count: counts.CLOSED }) }
+    { value: 'CLOSED', label: intl.formatMessage({ id: 'admin.events.filter.closed' }, { count: counts.CLOSED }) },
+    { value: 'REJECTED', label: intl.formatMessage({ id: 'admin.events.filter.rejected', defaultMessage: 'Đã từ chối ({count})' }, { count: counts.REJECTED ?? 0 }) }
   ];
 
   return (

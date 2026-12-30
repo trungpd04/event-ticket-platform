@@ -37,18 +37,20 @@ export default function EventApprovalPage() {
     PENDING_REVIEW: 0,
     PUBLISHED: 0,
     ONGOING: 0,
-    CLOSED: 0
+    CLOSED: 0,
+    REJECTED: 0
   });
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
       try {
-        const [allRes, pendingReviewRes, publishedRes, closedRes] = await Promise.all([
+        const [allRes, pendingReviewRes, publishedRes, closedRes, rejectedRes] = await Promise.all([
           searchAdminEvents({ size: 1 }),
           searchAdminEvents({ status: 'PENDING_REVIEW', size: 1 }),
           searchAdminEvents({ status: 'PUBLISHED', size: 1 }),
-          searchAdminEvents({ status: 'CLOSED', size: 1 })
+          searchAdminEvents({ status: 'CLOSED', size: 1 }),
+          searchAdminEvents({ status: 'REJECTED', size: 1 })
         ]);
         setCounts({
           ALL: allRes.totalElements,
@@ -56,7 +58,8 @@ export default function EventApprovalPage() {
           PENDING_REVIEW: pendingReviewRes.totalElements,
           PUBLISHED: publishedRes.totalElements,
           ONGOING: 0,
-          CLOSED: closedRes.totalElements
+          CLOSED: closedRes.totalElements,
+          REJECTED: rejectedRes.totalElements
         });
 
         const response = await searchAdminEvents({

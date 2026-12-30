@@ -14,7 +14,7 @@ interface StatusBadgeProps {
 export default function StatusBadge({ status }: StatusBadgeProps) {
   const intl = useIntl();
 
-  const config: Record<EventStatus, { color: 'default' | 'primary' | 'success' | 'error'; bg: string; label: string }> = {
+  const config: Partial<Record<EventStatus, { color: 'default' | 'primary' | 'success' | 'error'; bg: string; label: string }>> = {
     PENDING: {
       color: 'default',
       bg: 'rgba(193, 79, 230, 0.08)',
@@ -39,10 +39,15 @@ export default function StatusBadge({ status }: StatusBadgeProps) {
       color: 'error',
       bg: 'rgba(244, 67, 54, 0.08)',
       label: intl.formatMessage({ id: 'admin.status.closed' })
+    },
+    REJECTED: {
+      color: 'error',
+      bg: 'rgba(244, 67, 54, 0.12)',
+      label: intl.formatMessage({ id: 'admin.status.rejected', defaultMessage: 'Từ chối' })
     }
   };
 
-  const { color, bg, label } = config[status];
+  const { color, bg, label } = config[status] || { color: 'default' as const, bg: 'rgba(158, 158, 158, 0.12)', label: status };
 
   return (
     <Chip

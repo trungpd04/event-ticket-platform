@@ -27,6 +27,7 @@ public class EventResponse {
     @JsonView(ResponseViews.Admin.class)
     private Long bannerFileId;
     private EventStatus status;
+    private String rejectionReason;
     @JsonView(ResponseViews.Admin.class)
     private Long organizerId;
     @JsonView(ResponseViews.Admin.class)

@@ -5,5 +5,6 @@ public enum EventStatus {
     PENDING_REVIEW,
     PUBLISHED,
     ONGOING,
-    CLOSED
+    CLOSED,
+    REJECTED
 }

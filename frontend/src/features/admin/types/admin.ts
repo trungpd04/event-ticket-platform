@@ -10,7 +10,8 @@ export interface AdminEvent {
   location: string;
   startTime: string;
   endTime: string;
-  status: 'PENDING' | 'PENDING_REVIEW' | 'PUBLISHED' | 'CLOSED';
+  status: 'PENDING' | 'PENDING_REVIEW' | 'PUBLISHED' | 'ONGOING' | 'CLOSED' | 'REJECTED';
+  rejectionReason?: string;
   organizerId: number;
   feePolicyId?: number;
   thumbnailUrl?: string;
@@ -52,6 +53,8 @@ export interface FeePolicy {
   id: number;
   name: string;
   organizerCommissionRate: number;
+  customerFeeRate?: number;
+  customerFlatFee?: number;
   isActive: boolean;
   isDefault: boolean;
 }
@@ -66,7 +69,7 @@ export interface PagedResponse<T> {
   last: boolean;
 }
 
-export type EventStatus = 'PENDING' | 'PENDING_REVIEW' | 'PUBLISHED' | 'ONGOING' | 'CLOSED';
+export type EventStatus = 'PENDING' | 'PENDING_REVIEW' | 'PUBLISHED' | 'ONGOING' | 'CLOSED' | 'REJECTED';
 
 export interface SearchAdminEventsParams {
   title?: string;
@@ -79,6 +82,18 @@ export interface SearchAdminEventsParams {
 
 export interface UpdateEventStatusPayload {
   status: EventStatus;
+  feePolicyId?: number;
+  rejectionReason?: string;
+}
+
+export interface OptionSetValue {
+  id: number;
+  code: string;
+  name: string;
+  value: string;
+  color?: string;
+  sortOrder: number;
+  status: string;
 }
 
 export interface UpdateEventFeePolicyPayload {

@@ -73,7 +73,8 @@ export interface Event {
   endTime: string;
   thumbnailUrl?: string;
   bannerUrl?: string;
-  status: 'PENDING' | 'PENDING_REVIEW' | 'PUBLISHED' | 'CLOSED' | string;
+  status: 'PENDING' | 'PENDING_REVIEW' | 'PUBLISHED' | 'CLOSED' | 'REJECTED' | string;
+  rejectionReason?: string;
   organizerId: number;
   category?: Category;
   province?: Province;

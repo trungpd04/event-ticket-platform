@@ -67,7 +67,7 @@ export default function EditEventPage() {
   const initialValues = useMemo<CreateEventPayload | null>(() => (detail ? mapDetailToFormValues(detail) : null), [detail]);
   const status = String(detail?.status ?? '');
   const isPublished = status === 'PUBLISHED' || status === 'ONGOING';
-  const isEditablePending = status === 'PENDING' || status === 'PENDING_REVIEW';
+  const isEditablePending = status === 'PENDING' || status === 'PENDING_REVIEW' || status === 'REJECTED';
 
   const handlePublishedSubmit = async (payload: PublishedEventUpdatePayload) => {
     try {

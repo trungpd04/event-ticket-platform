@@ -306,6 +306,7 @@ public class EventService implements IEventService {
 
         Event updated = eventRepository.save(event);
         updated.setStatus(EventStatus.PENDING_REVIEW);
+        updated.setRejectionReason(null);
         eventRepository.save(updated);
 
         if (request.getSettings() != null) {
@@ -427,6 +428,7 @@ public class EventService implements IEventService {
         validateEventEditable(event);
         validateHasTicketTypes(id);
         event.setStatus(EventStatus.PENDING_REVIEW);
+        event.setRejectionReason(null);
         Event updated = eventRepository.save(event);
         return enrichEventResponse(eventMapper.toResponse(updated));
     }
@@ -474,6 +476,7 @@ public class EventService implements IEventService {
         }
 
         event.setStatus(EventStatus.PUBLISHED);
+        event.setRejectionReason(null);
         Event updated = eventRepository.save(event);
         return enrichEventResponse(eventMapper.toResponse(updated));
     }
@@ -501,6 +504,12 @@ public class EventService implements IEventService {
         EventStatus currentStatus = event.getStatus();
         EventStatus targetStatus = request.getStatus();
 
+        if (request.getFeePolicyId() != null && !request.getFeePolicyId().equals(event.getFeePolicyId())) {
+            FeePolicy feePolicy = feePolicyService.findActiveById(request.getFeePolicyId());
+            event.setFeePolicyId(feePolicy.getId());
+            eventRepository.save(event);
+        }
+
         if (currentStatus == targetStatus) {
             return enrichEventResponse(eventMapper.toResponse(event));
         }
@@ -519,6 +528,19 @@ public class EventService implements IEventService {
                             new Object[]{currentStatus.name(), targetStatus.name()});
                 }
                 yield closeEvent(id);
+            }
+            case REJECTED -> {
+                if (currentStatus != EventStatus.PENDING_REVIEW && currentStatus != EventStatus.PENDING) {
+                    throw new BusinessException("error.event.invalid-status-transition",
+                            new Object[]{currentStatus.name(), targetStatus.name()});
+                }
+                if (request.getRejectionReason() == null || request.getRejectionReason().isBlank()) {
+                    throw new BusinessException("error.validation.rejection-reason-required");
+                }
+                event.setRejectionReason(request.getRejectionReason().trim());
+                event.setStatus(EventStatus.REJECTED);
+                Event rejected = eventRepository.save(event);
+                yield enrichEventResponse(eventMapper.toResponse(rejected));
             }
             case ONGOING -> throw new BusinessException("error.event.invalid-status-transition",
                     new Object[]{currentStatus.name(), targetStatus.name()});
@@ -605,7 +627,9 @@ public class EventService implements IEventService {
     }
 
     private void validateEventEditable(Event event) {
-        if (event.getStatus() != EventStatus.PENDING_REVIEW && event.getStatus() != EventStatus.PENDING) {
+        if (event.getStatus() != EventStatus.PENDING_REVIEW
+                && event.getStatus() != EventStatus.PENDING
+                && event.getStatus() != EventStatus.REJECTED) {
             throw new BusinessException("error.event.not-editable");
         }
 

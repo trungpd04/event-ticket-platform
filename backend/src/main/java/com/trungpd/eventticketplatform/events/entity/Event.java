@@ -69,6 +69,9 @@ public class Event extends BaseEntity {
     @Column(name = "secret_key", length = 64)
     private String secretKey;
 
+    @Column(name = "rejection_reason", length = 1000)
+    private String rejectionReason;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private EventStatus status;

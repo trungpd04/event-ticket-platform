@@ -12,6 +12,7 @@ import {
   SearchAdminEventsParams,
   UpdateEventFeePolicyPayload,
   UpdateEventStatusPayload,
+  OptionSetValue,
   Checker,
   CreateCheckerPayload,
   UserStatus
@@ -104,4 +105,9 @@ export const approveEventUpdateRequest = async (id: number): Promise<EventUpdate
 export const rejectEventUpdateRequest = async (id: number, reason: string): Promise<EventUpdateRequest> => {
   const response = await axios.post(`/api/v1/admin/event-update-requests/${id}/reject`, { rejectionReason: reason });
   return response.data as EventUpdateRequest;
+};
+
+export const getEventStatusOptions = async (): Promise<OptionSetValue[]> => {
+  const response = await axios.get('/api/v1/option-sets/EVENT_STATUS/values');
+  return response.data as OptionSetValue[];
 };

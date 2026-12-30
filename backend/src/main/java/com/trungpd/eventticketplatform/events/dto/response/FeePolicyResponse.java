@@ -12,6 +12,8 @@ public class FeePolicyResponse {
     private Long id;
     private String name;
     private BigDecimal organizerCommissionRate;
+    private BigDecimal customerFeeRate;
+    private Long customerFlatFee;
     private Boolean isActive;
     private Boolean isDefault;
 
