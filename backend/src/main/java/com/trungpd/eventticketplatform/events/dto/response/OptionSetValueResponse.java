@@ -10,6 +10,8 @@ public class OptionSetValueResponse {
     private Long id;
     private String code;
     private String name;
+
+    private String nameEn;
     private String value;
     private String color;
     private Integer sortOrder;

@@ -13,6 +13,8 @@ public class OptionSetValueRequest {
     @NotBlank(message = "{error.validation.name-required}")
     private String name;
 
+    private String nameEn;
+
     private String value;
 
     private String color;

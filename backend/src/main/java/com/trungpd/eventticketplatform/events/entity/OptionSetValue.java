@@ -28,6 +28,9 @@ public class OptionSetValue extends BaseEntity {
     @Column(name = "name", nullable = false)
     private String name;
 
+    @Column(name = "name_en", length = 255)
+    private String nameEn;
+
     @Column(name = "value", length = 500)
     private String value;
 

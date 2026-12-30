@@ -88,6 +88,7 @@ export interface OptionSetValue {
   id: number;
   code: string;
   name: string;
+  nameEn?: string;
   value: string;
   color?: string;
   sortOrder: number;
