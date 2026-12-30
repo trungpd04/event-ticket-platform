@@ -23,12 +23,6 @@ public class FeePolicy extends BaseEntity {
     @Column(name = "organizer_commission_rate", nullable = false, precision = 5, scale = 4)
     private BigDecimal organizerCommissionRate;
 
-    @Column(name = "customer_fee_rate", nullable = false, precision = 5, scale = 4)
-    private BigDecimal customerFeeRate;
-
-    @Column(name = "customer_flat_fee", nullable = false)
-    private Long customerFlatFee;
-
     @Column(name = "is_active", nullable = false)
     private Boolean isActive;
 

@@ -56,7 +56,6 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Collections;
@@ -468,8 +467,6 @@ public class EventService implements IEventService {
             throw new BusinessException("error.event.fee-policy-inactive");
         }
         event.setOrganizerCommissionRateSnapshot(feePolicy.getOrganizerCommissionRate());
-        event.setCustomerFeeRateSnapshot(BigDecimal.ZERO);
-        event.setCustomerFlatFeeSnapshot(0L);
 
         if (event.getSecretKey() == null || event.getSecretKey().isBlank()) {
             event.setSecretKey(ticketQrService.generateSecretKey());

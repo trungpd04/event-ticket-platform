@@ -96,8 +96,6 @@ class EventServiceQrTest {
         feePolicy = new FeePolicy();
         feePolicy.setId(10L);
         feePolicy.setOrganizerCommissionRate(BigDecimal.valueOf(0.1));
-        feePolicy.setCustomerFeeRate(BigDecimal.valueOf(0.05));
-        feePolicy.setCustomerFlatFee(5000L);
     }
 
     private void stubPublishDependencies() {
@@ -121,8 +119,6 @@ class EventServiceQrTest {
 
         assertEquals("generated-secret", pendingReviewEvent.getSecretKey());
         assertEquals(EventStatus.PUBLISHED, pendingReviewEvent.getStatus());
-        assertEquals(BigDecimal.ZERO, pendingReviewEvent.getCustomerFeeRateSnapshot());
-        assertEquals(0L, pendingReviewEvent.getCustomerFlatFeeSnapshot());
         verify(ticketQrService).generateSecretKey();
     }
 

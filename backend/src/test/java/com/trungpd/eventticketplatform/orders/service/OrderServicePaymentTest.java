@@ -126,8 +126,6 @@ class OrderServicePaymentTest {
         when(orderDetailRepository.findByOrderId(ORDER_ID)).thenReturn(List.of(detail(2)));
         when(ticketTypeRepository.findAllById(anyList())).thenReturn(List.of());
 
-        event.setCustomerFlatFeeSnapshot(5000L);
-        event.setCustomerFeeRateSnapshot(BigDecimal.valueOf(0.05));
         event.setOrganizerCommissionRateSnapshot(BigDecimal.valueOf(0.1));
 
         OrderResponse response = orderService.createFromReservation(USER_ID, request);

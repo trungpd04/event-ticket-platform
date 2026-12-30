@@ -59,12 +59,6 @@ public class Event extends BaseEntity {
     @Column(name = "organizer_commission_rate_snapshot", precision = 5, scale = 4)
     private BigDecimal organizerCommissionRateSnapshot;
 
-    @Column(name = "customer_fee_rate_snapshot", precision = 5, scale = 4)
-    private BigDecimal customerFeeRateSnapshot;
-
-    @Column(name = "customer_flat_fee_snapshot")
-    private Long customerFlatFeeSnapshot;
-
     @JsonIgnore
     @Column(name = "secret_key", length = 64)
     private String secretKey;

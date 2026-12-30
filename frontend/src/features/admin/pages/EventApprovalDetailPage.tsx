@@ -30,7 +30,12 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { openSnackbar } from 'api/snackbar';
 import AdminCard from 'features/admin/components/AdminCard';
 import StatusBadge from 'features/admin/components/StatusBadge';
-import { getEventDetail, getEventStatusOptions, getFeePolicies, updateEventStatus } from 'features/admin/api/admin';
+import {
+  getEventDetail,
+  getEventStatusOptions,
+  getFeePolicies,
+  updateEventStatus
+} from 'features/admin/api/admin';
 
 // types
 import { AdminEventDetail, EventStatus, FeePolicy, OptionSetValue } from 'features/admin/types/admin';
@@ -39,7 +44,6 @@ import { formatDateTime } from 'utils/format';
 // ==============================|| EVENT APPROVAL DETAIL PAGE ||============================== //
 
 const formatPercent = (rate?: number) => `${Number(((rate ?? 0) * 100).toFixed(2))}%`;
-const formatVnd = (amount?: number) => `${(amount ?? 0).toLocaleString('vi-VN')}đ`;
 
 export default function EventApprovalDetailPage() {
   const intl = useIntl();
@@ -147,7 +151,8 @@ export default function EventApprovalDetailPage() {
       <Stack spacing={3}>
         {event.status === 'REJECTED' && (
           <Alert severity="error">
-            <strong>{intl.formatMessage({ id: 'admin.events.currentRejectedReason' })}:</strong> {event.rejectionReason || '-'}
+            <strong>{intl.formatMessage({ id: 'admin.events.currentRejectedReason' })}:</strong>{' '}
+            {event.rejectionReason || '-'}
           </Alert>
         )}
 
@@ -225,7 +230,9 @@ export default function EventApprovalDetailPage() {
                 {statusOptions.map((opt) => (
                   <MenuItem key={opt.code} value={opt.value || opt.code}>
                     <Stack direction="row" spacing={1.5} alignItems="center">
-                      {opt.color && <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: opt.color }} />}
+                      {opt.color && (
+                        <Box sx={{ width: 10, height: 10, borderRadius: '50%', bgcolor: opt.color }} />
+                      )}
                       <span>{opt.name}</span>
                     </Stack>
                   </MenuItem>
@@ -278,11 +285,6 @@ export default function EventApprovalDetailPage() {
                         <Typography variant="body2" color="secondary.800">
                           {intl.formatMessage({ id: 'admin.events.commissionRateLabel' })}:{' '}
                           <strong>{formatPercent(selectedPolicy.organizerCommissionRate)}</strong>
-                          {' • '}
-                          {intl.formatMessage({ id: 'admin.events.customerFeeLabel' })}:{' '}
-                          {selectedPolicy.customerFeeRate || selectedPolicy.customerFlatFee
-                            ? `${formatPercent(selectedPolicy.customerFeeRate)} + ${formatVnd(selectedPolicy.customerFlatFee)}`
-                            : intl.formatMessage({ id: 'admin.events.freeFee' })}
                         </Typography>
                       </>
                     ) : (
@@ -314,10 +316,6 @@ export default function EventApprovalDetailPage() {
           <Stack spacing={2}>
             {feePolicies.map((policy) => {
               const isSelected = Number(selectedFeePolicyId) === policy.id;
-              const customerFeeText =
-                policy.customerFeeRate || policy.customerFlatFee
-                  ? `${formatPercent(policy.customerFeeRate)} + ${formatVnd(policy.customerFlatFee)}`
-                  : intl.formatMessage({ id: 'admin.events.freeFee' });
               return (
                 <Paper
                   key={policy.id}
@@ -347,20 +345,12 @@ export default function EventApprovalDetailPage() {
                         )}
                       </Stack>
                       <Grid container spacing={2}>
-                        <Grid size={{ xs: 12, sm: 4 }}>
+                        <Grid size={{ xs: 12, sm: 6 }}>
                           <Typography variant="caption" color="text.secondary" display="block">
                             {intl.formatMessage({ id: 'admin.events.commissionRateLabel' })}
                           </Typography>
                           <Typography variant="body1" fontWeight={600} color="primary">
                             {formatPercent(policy.organizerCommissionRate)}
-                          </Typography>
-                        </Grid>
-                        <Grid size={{ xs: 12, sm: 8 }}>
-                          <Typography variant="caption" color="text.secondary" display="block">
-                            {intl.formatMessage({ id: 'admin.events.customerFeeLabel' })}
-                          </Typography>
-                          <Typography variant="body1" fontWeight={600}>
-                            {customerFeeText}
                           </Typography>
                         </Grid>
                       </Grid>
