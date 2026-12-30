@@ -382,7 +382,6 @@ public class OrderService implements IOrderService {
                 .status(order.getStatus())
                 .totalTicketAmount(order.getTotalTicketAmount())
                 .discountAmount(order.getDiscountAmount())
-                .commissionFee(order.getCommissionFee())
                 .finalAmount(order.getFinalAmount())
                 .paidAt(order.getPaidAt())
                 .expiredAt(order.getExpiredAt())

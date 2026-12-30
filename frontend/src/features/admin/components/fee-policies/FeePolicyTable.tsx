@@ -30,8 +30,6 @@ export default function FeePolicyTable({ feePolicies, onEdit }: FeePolicyTablePr
           <TableRow>
             <TableCell>{intl.formatMessage({ id: 'admin.feePolicies.name' })}</TableCell>
             <TableCell>{intl.formatMessage({ id: 'admin.feePolicies.commissionRate' })}</TableCell>
-            <TableCell>{intl.formatMessage({ id: 'admin.feePolicies.customerFeeRate' })}</TableCell>
-            <TableCell>{intl.formatMessage({ id: 'admin.feePolicies.customerFlatFee' })}</TableCell>
             <TableCell>{intl.formatMessage({ id: 'admin.feePolicies.isActive' })}</TableCell>
             <TableCell>{intl.formatMessage({ id: 'admin.feePolicies.isDefault' })}</TableCell>
             <TableCell align="right">{intl.formatMessage({ id: 'admin.common.actions' })}</TableCell>
@@ -42,8 +40,6 @@ export default function FeePolicyTable({ feePolicies, onEdit }: FeePolicyTablePr
             <TableRow key={policy.id}>
               <TableCell>{policy.name}</TableCell>
               <TableCell>{policy.organizerCommissionRate}</TableCell>
-              <TableCell>{policy.customerFeeRate}</TableCell>
-              <TableCell>{policy.customerFlatFee.toLocaleString()}</TableCell>
               <TableCell>{policy.isActive ? 'Yes' : 'No'}</TableCell>
               <TableCell>{policy.isDefault ? 'Yes' : 'No'}</TableCell>
               <TableCell align="right">

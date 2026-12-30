@@ -52,8 +52,6 @@ export interface FeePolicy {
   id: number;
   name: string;
   organizerCommissionRate: number;
-  customerFeeRate: number;
-  customerFlatFee: number;
   isActive: boolean;
   isDefault: boolean;
 }

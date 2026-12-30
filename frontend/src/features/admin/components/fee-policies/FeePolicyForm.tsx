@@ -31,8 +31,6 @@ export default function FeePolicyForm({ open, feePolicy, onClose, onSubmit }: Fe
   const [form, setForm] = useState({
     name: feePolicy?.name || '',
     organizerCommissionRate: feePolicy?.organizerCommissionRate ?? 0,
-    customerFeeRate: feePolicy?.customerFeeRate ?? 0,
-    customerFlatFee: feePolicy?.customerFlatFee ?? 0,
     isActive: feePolicy?.isActive ?? true,
     isDefault: feePolicy?.isDefault ?? false
   });
@@ -41,8 +39,6 @@ export default function FeePolicyForm({ open, feePolicy, onClose, onSubmit }: Fe
     setForm({
       name: feePolicy?.name || '',
       organizerCommissionRate: feePolicy?.organizerCommissionRate ?? 0,
-      customerFeeRate: feePolicy?.customerFeeRate ?? 0,
-      customerFlatFee: feePolicy?.customerFlatFee ?? 0,
       isActive: feePolicy?.isActive ?? true,
       isDefault: feePolicy?.isDefault ?? false
     });
@@ -74,24 +70,6 @@ export default function FeePolicyForm({ open, feePolicy, onClose, onSubmit }: Fe
               inputProps={{ step: 0.01, min: 0, max: 1 }}
               value={form.organizerCommissionRate}
               onChange={(e) => setForm((prev) => ({ ...prev, organizerCommissionRate: Number(e.target.value) }))}
-              required
-              fullWidth
-            />
-            <TextField
-              label={intl.formatMessage({ id: 'admin.feePolicies.customerFeeRate' })}
-              type="number"
-              inputProps={{ step: 0.01, min: 0, max: 1 }}
-              value={form.customerFeeRate}
-              onChange={(e) => setForm((prev) => ({ ...prev, customerFeeRate: Number(e.target.value) }))}
-              required
-              fullWidth
-            />
-            <TextField
-              label={intl.formatMessage({ id: 'admin.feePolicies.customerFlatFee' })}
-              type="number"
-              inputProps={{ min: 0 }}
-              value={form.customerFlatFee}
-              onChange={(e) => setForm((prev) => ({ ...prev, customerFlatFee: Number(e.target.value) }))}
               required
               fullWidth
             />

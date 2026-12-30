@@ -112,7 +112,7 @@ class OrderServicePaymentTest {
     }
 
     @Test
-    void createFromReservation_success_shouldApplyFeesSnapshot() {
+    void createFromReservation_success_shouldChargeAdvertisedTicketPriceOnly() {
         pendingOrder.setCommissionFee(0L);
         pendingOrder.setFinalAmount(0L);
 

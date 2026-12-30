@@ -13,6 +13,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -61,6 +62,7 @@ public class FeePolicyService implements IFeePolicyService {
         validateDefaultConsistency(request);
 
         FeePolicy feePolicy = feePolicyMapper.toEntity(request);
+        enforceAllInPricing(feePolicy);
 
         if (Boolean.TRUE.equals(request.getIsDefault())) {
             clearDefaultFlagFromOthers(null);
@@ -84,6 +86,7 @@ public class FeePolicyService implements IFeePolicyService {
         validateCanRelinquishDefault(id, wasDefault, wasActive, request);
 
         feePolicyMapper.updateEntityFromRequest(request, feePolicy);
+        enforceAllInPricing(feePolicy);
 
         if (Boolean.TRUE.equals(request.getIsDefault()) && !Boolean.TRUE.equals(wasDefault)) {
             clearDefaultFlagFromOthers(id);
@@ -128,6 +131,11 @@ public class FeePolicyService implements IFeePolicyService {
                 feePolicyRepository.save(currentDefault);
             }
         });
+    }
+
+    private void enforceAllInPricing(FeePolicy feePolicy) {
+        feePolicy.setCustomerFeeRate(BigDecimal.ZERO);
+        feePolicy.setCustomerFlatFee(0L);
     }
 
 }

@@ -16,7 +16,6 @@ import { useIntl } from 'react-intl';
 // project-imports
 import { useEffect, useState } from 'react';
 import axios from 'utils/axios';
-import { formatCurrency } from 'utils/format';
 import { BankAccount, CreateEventPayload } from 'types/organizer';
 
 interface StepPayoutProps {
@@ -30,8 +29,6 @@ interface DefaultFeePolicy {
   id: number;
   name: string;
   organizerCommissionRate: number;
-  customerFeeRate: number;
-  customerFlatFee: number;
   isDefault: boolean;
 }
 
@@ -56,7 +53,6 @@ export default function StepPayout({ values, setValues, touched, errors }: StepP
   const payoutErrors = errors.payoutInfo as FormikErrors<BankAccount> | undefined;
 
   const commissionPercent = Number(feePolicy?.organizerCommissionRate ?? 0) * 100;
-  const customerServicePercent = Number(feePolicy?.customerFeeRate ?? 0) * 100;
 
   return (
     <Grid container spacing={3}>
@@ -86,7 +82,7 @@ export default function StepPayout({ values, setValues, touched, errors }: StepP
                 <>
                   <Divider />
                   <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-                    <Card variant="outlined" sx={{ flex: 1 }}>
+                    <Card variant="outlined" sx={{ flex: 1, maxWidth: 420 }}>
                       <CardContent>
                         <Typography variant="body2" color="text.secondary">
                           {intl.formatMessage({ id: 'createEvent.organizerCommissionFee' })}
@@ -96,32 +92,6 @@ export default function StepPayout({ values, setValues, touched, errors }: StepP
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
                           {intl.formatMessage({ id: 'createEvent.organizerCommissionHint' })}
-                        </Typography>
-                      </CardContent>
-                    </Card>
-                    <Card variant="outlined" sx={{ flex: 1 }}>
-                      <CardContent>
-                        <Typography variant="body2" color="text.secondary">
-                          {intl.formatMessage({ id: 'createEvent.customerServiceFee' })}
-                        </Typography>
-                        <Typography variant="h5" fontWeight={800}>
-                          {customerServicePercent.toLocaleString(intl.locale, { maximumFractionDigits: 2 })}%
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {intl.formatMessage({ id: 'createEvent.customerServiceHint' })}
-                        </Typography>
-                      </CardContent>
-                    </Card>
-                    <Card variant="outlined" sx={{ flex: 1 }}>
-                      <CardContent>
-                        <Typography variant="body2" color="text.secondary">
-                          {intl.formatMessage({ id: 'createEvent.customerProcessingFee' })}
-                        </Typography>
-                        <Typography variant="h5" fontWeight={800}>
-                          {formatCurrency(Number(feePolicy.customerFlatFee ?? 0), intl.locale)}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {intl.formatMessage({ id: 'createEvent.customerProcessingHint' })}
                         </Typography>
                       </CardContent>
                     </Card>
