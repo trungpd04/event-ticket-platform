@@ -11,6 +11,7 @@ import RoleGuard from 'utils/route-guard/RoleGuard';
 const CreateEventPage = Loadable(lazy(() => import('features/organizer/pages/CreateEventPage')));
 const OrganizerEventsPage = Loadable(lazy(() => import('features/organizer/pages/OrganizerEventsPage')));
 const OrganizerFinancePage = Loadable(lazy(() => import('features/organizer/pages/OrganizerFinancePage')));
+const EditEventPage = Loadable(lazy(() => import('features/organizer/pages/EditEventPage')));
 
 // ==============================|| ORGANIZER ROUTES ||============================== //
 
@@ -39,6 +40,10 @@ const OrganizerRoutes = {
     {
       path: 'finance',
       element: <OrganizerFinancePage />
+    },
+    {
+      path: 'events/:eventId/edit',
+      element: <EditEventPage />
     }
   ]
 };
