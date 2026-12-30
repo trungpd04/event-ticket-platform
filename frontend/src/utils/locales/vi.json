@@ -427,6 +427,7 @@
   "organizer.events.requestPublish": "Gửi yêu cầu duyệt",
   "organizer.events.requestPublishSuccess": "Đã gửi yêu cầu duyệt.",
   "organizer.events.requestPublishError": "Gửi yêu cầu duyệt thất bại.",
+  "organizer.events.edit": "Chỉnh sửa sự kiện",
   "eventDetail.bookNow": "Đặt vé — {amount}",
   "eventDetail.processing": "Đang xử lý...",
   "eventDetail.loginRequired": "Vui lòng đăng nhập để đặt vé.",

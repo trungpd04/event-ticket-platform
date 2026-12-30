@@ -418,6 +418,7 @@
   "organizer.events.requestPublish": "Request review",
   "organizer.events.requestPublishSuccess": "Review request sent successfully.",
   "organizer.events.requestPublishError": "Failed to send review request.",
+  "organizer.events.edit": "Edit Event",
   "eventDetail.bookNow": "Book now — {amount}",
   "eventDetail.processing": "Processing...",
   "eventDetail.loginRequired": "Please log in to book tickets.",
