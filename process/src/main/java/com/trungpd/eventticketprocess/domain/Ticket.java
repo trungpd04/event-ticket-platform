@@ -28,4 +28,6 @@ public class Ticket {
     public Long getTicketTypeId() { return ticketTypeId; }
     public Long getEventId() { return eventId; }
     public Long getOrderDetailId() { return orderDetailId; }
+    public String getQrCode() { return qrCode; }
+    public void setQrCode(String qrCode) { this.qrCode = qrCode; }
 }

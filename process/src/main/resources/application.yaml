@@ -30,10 +30,14 @@ spring:
       mail.smtp.timeout: 5000
       mail.smtp.writetimeout: 5000
 
+# Background process configuration.
+# Note: queue & reconciliation tuning values (poll interval, max retries, batch size, reconciliation
+# enabled/token/interval/lookback) are stored in the DB option set WEBHOOK_CONFIG and take effect live.
 app:
   scheduler:
     time-zone: ${APP_SCHEDULER_TIME_ZONE:Asia/Ho_Chi_Minh}
   mail:
+    # Set MAIL_ENABLED=true plus MAIL_USERNAME / MAIL_PASSWORD to send ticket & reminder emails.
     enabled: ${MAIL_ENABLED:false}
   admin-seeder:
     enabled: ${ADMIN_SEEDER_ENABLED:true}

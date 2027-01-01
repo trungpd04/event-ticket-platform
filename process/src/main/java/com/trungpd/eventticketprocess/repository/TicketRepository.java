@@ -14,6 +14,12 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     @Query("UPDATE Ticket t SET t.status = com.trungpd.eventticketprocess.domain.TicketStatus.AVAILABLE, t.reservedUntil = NULL, t.orderDetailId = NULL, t.updatedAt = CURRENT_TIMESTAMP WHERE t.orderDetailId IN :ids AND t.status = com.trungpd.eventticketprocess.domain.TicketStatus.RESERVED")
     int releaseReservedByOrderDetailIds(@Param("ids") Collection<Long> ids);
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Ticket t SET t.status = com.trungpd.eventticketprocess.domain.TicketStatus.PAID, t.reservedUntil = NULL, t.updatedAt = CURRENT_TIMESTAMP WHERE t.orderDetailId IN :ids AND t.status = com.trungpd.eventticketprocess.domain.TicketStatus.RESERVED")
+    int markPaidByOrderDetailIds(@Param("ids") Collection<Long> ids);
+
+    List<Ticket> findByOrderDetailIdIn(Collection<Long> orderDetailIds);
+
     @Query("SELECT t FROM Ticket t WHERE t.status = :status AND (t.qrCode IS NULL OR t.qrCode NOT LIKE :prefix)")
     List<Ticket> findLegacyQrTickets(@Param("status") TicketStatus status, @Param("prefix") String prefix);
 

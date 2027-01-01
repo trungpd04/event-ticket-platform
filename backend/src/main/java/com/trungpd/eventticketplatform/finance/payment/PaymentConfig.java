@@ -6,5 +6,9 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 @EnableConfigurationProperties({PaymentProviderProperties.class, SePayProperties.class})
+/**
+ * Payment configuration for the API process. Background jobs (including webhook inbox
+ * processing) are intentionally NOT scheduled here; they run in the standalone process module.
+ */
 public class PaymentConfig {
 }

@@ -9,6 +9,8 @@ public class Promotion {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    @Column(name = "usage_limit")
+    private Integer usageLimit;
     @Column(name = "used_count")
     private Integer usedCount;
     @Column(name = "updated_at")

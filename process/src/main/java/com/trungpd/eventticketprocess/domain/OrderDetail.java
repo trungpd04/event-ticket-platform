@@ -12,7 +12,9 @@ public class OrderDetail {
     private Long orderId;
     @Column(name = "ticket_type_id")
     private Long ticketTypeId;
+    private Integer quantity;
 
     public Long getId() { return id; }
     public Long getOrderId() { return orderId; }
+    public Integer getQuantity() { return quantity; }
 }

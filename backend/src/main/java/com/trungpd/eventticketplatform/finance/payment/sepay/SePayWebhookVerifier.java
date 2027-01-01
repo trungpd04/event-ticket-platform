@@ -7,15 +7,12 @@ import org.springframework.stereotype.Component;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.HexFormat;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class SePayWebhookVerifier {
-
-    private static final long TIMESTAMP_TOLERANCE_SECONDS = 300;
 
     private final SePayProperties properties;
 
@@ -45,11 +42,9 @@ public class SePayWebhookVerifier {
             return false;
         }
 
-        long now = Instant.now().getEpochSecond();
-        if (Math.abs(now - timestamp) > TIMESTAMP_TOLERANCE_SECONDS) {
-            log.warn("SePay webhook timestamp out of tolerance: {} vs {}", timestamp, now);
-            return false;
-        }
+        // Timestamp is verified as part of the HMAC signature below. The 5-minute window is
+        // intentionally not enforced because SePay retries over ~33 minutes; replays are
+        // safely ignored by deduplicating external_transaction_id in webhook_inbox.
 
         String expected = "sha256=" + hmacSha256(timestamp + "." + rawPayload, secret);
         return constantTimeEquals(expected, signatureHeader);

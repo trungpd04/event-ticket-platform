@@ -26,6 +26,7 @@ public class Event {
     public Long getId() { return id; }
     public String getTitle() { return title; }
     public LocalDateTime getEndTime() { return endTime; }
+    public LocalDateTime getStartTime() { return startTime; }
     public LocalDateTime getTicketSaleStartTime() { return ticketSaleStartTime; }
     public String getSecretKey() { return secretKey; }
 }
